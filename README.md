@@ -34,7 +34,7 @@ Workflow: `.github/workflows/awaken_run_24_7_github_workflows_action_nonstop.yml
 - An hourly cron is a safety net that restarts the chain. A guard step plus `newer()` handover prevent duplicate chains.
 - It hot-updates: when `server/awaken_online/` or `online/` changes on main, the worker restarts with the new code.
 - The worker (`server/awaken_online/worker.py`) publishes `feed.json` to the `awaken-online` branch every 30 min.
-- It also answers chats posted by the app to the "Awaken online inbox" issue, using **GitHub Models** (free with the workflow token).
+- It also answers chats posted by the app to the "Awaken online inbox" issue, using **your own OpenAI-compatible model (repo secrets AWAKEN_LLM_URL, AWAKEN_LLM_KEY, AWAKEN_LLM_MODEL; GitHub Models was retired July 30, 2026)** (free with the workflow token).
 - Chat messages are **AES-256-GCM encrypted** with your chat key, so they are unreadable in the public issue.
 - To turn it off, set the repository variable `AWAKEN_RUNNER=off`.
 

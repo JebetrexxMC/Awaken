@@ -25,7 +25,6 @@ permissions:
   contents: write
   actions: write
   issues: write
-  models: read
 
 concurrency:
   group: awaken-online-${{ github.run_id }}
@@ -40,6 +39,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ github.token }}
       AWAKEN_CHAT_KEY: ${{ secrets.AWAKEN_CHAT_KEY }}
+      AWAKEN_LLM_URL: ${{ secrets.AWAKEN_LLM_URL }}
+      AWAKEN_LLM_KEY: ${{ secrets.AWAKEN_LLM_KEY }}
+      AWAKEN_LLM_MODEL: ${{ secrets.AWAKEN_LLM_MODEL }}
       WF: awaken_run_24_7_github_workflows_action_nonstop.yml
       SHIFT_MIN: "340"
       OVERLAP_MIN: "6"

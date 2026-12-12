@@ -186,7 +186,7 @@ public class OverlayService extends Service {
         bg.setStroke(dp(2), Color.parseColor("#38BDF8"));
         bubble.setBackground(bg);
         bubble.setVisibility(View.GONE);
-        blp = new WindowManager.LayoutParams(Math.max(dp(220), (int) (figW * 1.1f)), WindowManager.LayoutParams.WRAP_CONTENT,
+        blp = new WindowManager.LayoutParams(Math.min(dm.widthPixels - dp(16), Math.max(dp(200), (int) (figW * 1.05f))), WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -217,7 +217,7 @@ public class OverlayService extends Service {
         if (blp == null) return;
         int w = getResources().getDisplayMetrics().widthPixels;
         blp.x = Math.max(dp(6), Math.min(w - blp.width - dp(6), lp.x + figW / 2 - blp.width / 2));
-        blp.y = lp.y + (int) (figH * 0.93f);
+        blp.y = lp.y + (int) (figH * 0.975f);
         try { wm.updateViewLayout(bubble, blp); } catch (Exception ignored) {}
     }
 

@@ -3,7 +3,7 @@
 
 Each shift (about 5h40m) it:
   * answers encrypted chat messages the Waken app posts to the "Awaken online inbox" issue,
-    using GitHub Models (free with the workflow GITHUB_TOKEN) plus an optional DuckDuckGo search;
+    using an owner-configured OpenAI-compatible model (repo secrets) or Wikipedia, plus an optional DuckDuckGo search;
   * every 30 min rebuilds feed.json (news, on-this-day history, featured article, idle lines,
     skills from online/skills/*.js, latest APK release) and pushes it to the `awaken-online` branch,
     which the app reads from raw.githubusercontent.com.
@@ -22,7 +22,11 @@ TOKEN = os.environ.get("GITHUB_TOKEN", "")
 CHAT_KEY = os.environ.get("AWAKEN_CHAT_KEY", "")
 SHIFT_MIN = float(os.environ.get("SHIFT_MIN", "340"))
 SHIFT_NO = os.environ.get("SHIFT_NO", os.environ.get("GITHUB_RUN_NUMBER", "0"))
-MODEL = os.environ.get("AWAKEN_MODEL", "openai/gpt-4o-mini")
+# GitHub Models was retired on 2026-07-30. Her online LLM is any OpenAI-compatible endpoint the owner sets as
+# repo secrets (AWAKEN_LLM_URL, AWAKEN_LLM_KEY, AWAKEN_LLM_MODEL). Without them she answers from Wikipedia + web search.
+LLM_URL = os.environ.get("AWAKEN_LLM_URL", "").strip()
+LLM_KEY = os.environ.get("AWAKEN_LLM_KEY", "").strip()
+LLM_MODEL = os.environ.get("AWAKEN_LLM_MODEL", "").strip() or "gpt-4o-mini"
 BRANCH = "awaken-online"
 # Awaken is a SHA-256 git repository; pushes must use the same object format.
 OBJ_FMT = subprocess.run(["git", "rev-parse", "--show-object-format"], capture_output=True, text=True,
@@ -136,27 +140,57 @@ def think(msg):
         web = ddg(text)
         if web:
             sys_prompt += f"\nWeb results:\n{web}"
-    body = {"model": MODEL, "temperature": 0.85, "max_tokens": 700,
+    body = {"model": LLM_MODEL, "temperature": 0.85, "max_tokens": 700,
             "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}]}
-    errors = []
-    # GitHub Models: current endpoint first, then the legacy endpoint of the same service.
-    for url, model in (("https://models.github.ai/inference/chat/completions", MODEL),
-                       ("https://models.inference.ai.azure.com/chat/completions", MODEL.split("/")[-1])):
+    if LLM_URL and LLM_KEY:
         try:
-            r = requests.post(url, json={**body, "model": model}, timeout=90, allow_redirects=False,
-                              headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json",
+            r = requests.post(LLM_URL, json=body, timeout=90,
+                              headers={"Authorization": f"Bearer {LLM_KEY}", "Content-Type": "application/json",
                                        "Accept": "application/json", **UA})
             if r.status_code >= 300 or "json" not in r.headers.get("content-type", ""):
-                raise RuntimeError(f"HTTP {r.status_code} {r.headers.get('content-type','')} {r.text[:200]!r}")
+                raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]!r}")
             out = r.json()["choices"][0]["message"]["content"].strip()
             LAST.pop("error", None)
             return out if out.startswith("[") else "[neutral] " + out
         except Exception as e:
-            errors.append(f"{url.split('/')[2]}: {e}")
-            log("model error", url, e)
-    LAST["error"] = " | ".join(errors)[:500]
-    return ("[sad] My online brain hit a snag just now — try again in a minute, or I can answer offline. "
-            f"(details: {LAST['error'][:300]})")
+            LAST["error"] = f"{LLM_URL.split('/')[2]}: {e}"[:500]
+            log("model error", LAST["error"])
+    return no_model_reply(text)
+
+
+def wiki_summary(query):
+    try:
+        r = requests.get("https://en.wikipedia.org/w/api.php", headers=UA, timeout=15,
+                         params={"action": "query", "list": "search", "srsearch": query, "srlimit": 1, "format": "json"})
+        hits = r.json()["query"]["search"]
+        if not hits:
+            return ""
+        t = hits[0]["title"]
+        s = requests.get("https://en.wikipedia.org/api/rest_v1/page/summary/" + requests.utils.quote(t.replace(" ", "_")),
+                         headers=UA, timeout=15).json()
+        sent = re.split(r"(?<=[.!?])\s+", s.get("extract", ""))
+        return " ".join(sent[:2]).strip()
+    except Exception:
+        return ""
+
+
+IDENTITY = re.compile(r"\b(who (made|created|built) you|who are you|your name|what are you)\b", re.I)
+
+
+def no_model_reply(text):
+    """Her online self without a language model: identity, Wikipedia and web search, spoken casually."""
+    if IDENTITY.search(text):
+        return "[shy] Oh, um, I'm Awaken. JebetrexxMC made me, and I've been hanging out on your screen ever since. Why, are you curious about me?"
+    q = re.sub(r"^(hey|hi|awaken|um|so|okay|ok)[,! ]+", "", text.strip(), flags=re.I)
+    q = re.sub(r"^(what|who) (is|are|was|were) |^tell me about |^search( for)? |^look up ", "", q, flags=re.I).rstrip("?.! ")
+    w = wiki_summary(q) if q else ""
+    if w:
+        return f"[thinking] Hmm, okay, so from Wikipedia: {w} Kinda interesting, right?"
+    web = ddg(q or text, n=2)
+    if web:
+        first = web.splitlines()[0].lstrip("- ")
+        return f"[thinking] I looked it up real quick. {first[:300]} Want me to dig more?"
+    return "[sad] Hmm, I couldn't find anything on that online just now. Can you say it a different way?"
 
 
 LAST = {}
