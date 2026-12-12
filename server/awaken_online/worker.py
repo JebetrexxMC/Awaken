@@ -135,13 +135,21 @@ def think(msg):
     body = {"model": MODEL, "temperature": 0.85, "max_tokens": 700,
             "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}]}
     try:
-        r = requests.post("https://models.github.ai/inference/chat/completions", json=body, timeout=60,
-                          headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json", **UA})
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"].strip()
+        r = requests.post("https://models.github.ai/inference/chat/completions", json=body, timeout=90,
+                          headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json",
+                                   "Content-Type": "application/json", **UA})
+        if r.status_code >= 400:
+            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
+        out = r.json()["choices"][0]["message"]["content"].strip()
+        LAST.pop("error", None)
+        return out if out.startswith("[") else "[neutral] " + out
     except Exception as e:
+        LAST["error"] = str(e)[:400]
         log("model error", e)
         return "[sad] My online brain hit a snag just now — try again in a minute, or I can answer offline."
+
+
+LAST = {}
 
 
 def poll_inbox(state, issue):
@@ -236,7 +244,7 @@ IDLE = ["[happy] I'm online and keeping watch. Need anything?",
 def build_feed(state, issue):
     otd, feat = wiki_today()
     return {"updated_at": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "shift": SHIFT_NO, "status": "online",
-            "inbox_issue": issue, "answered": state.get("answered", 0), "latest_release": latest_release(),
+            "inbox_issue": issue, "answered": state.get("answered", 0), "last_error": LAST.get("error", ""), "latest_release": latest_release(),
             "news": news(), "on_this_day": otd, "featured": feat, "idle_lines": IDLE, "skills": skills()}
 
 
