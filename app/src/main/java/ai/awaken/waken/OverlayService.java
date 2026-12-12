@@ -419,6 +419,43 @@ public class OverlayService extends Service {
         return prefs().getBoolean("barge_in", true) && hasMic() && !micMuted && !hidden && !leaving && handsFree() && !mediaOn;
     }
 
+    // v1.7: a bare "hey" / "Awaken?" is held for a moment so the real question that follows isn't lost
+    private String pendingCallOut = null;
+    private String lastPartial = "";
+    private final Runnable answerCallOut = () -> {
+        String c = pendingCallOut;
+        pendingCallOut = null;
+        if (c != null && !speaking && !thinking) ask(c);
+    };
+
+    /** Handle one thing the user said (final result, or the last partial when the recogniser gave up). */
+    private void heard(String heard) {
+        lastPartial = "";
+        if (heard == null || heard.trim().isEmpty() || !addressed(heard)) { listenSoon(200); return; }
+        lastHeard = System.currentTimeMillis();
+        heard = heard.trim();
+        if (ai.awaken.waken.brain.Conversation.isCallOut(heard)) {
+            if (pendingCallOut == null) {
+                // just "hey": look up, wait for the rest instead of talking over it
+                pendingCallOut = heard;
+                if (avatar != null) avatar.setExpression("surprised");
+                showBubble("Hm?");
+                h.removeCallbacks(answerCallOut);
+                h.postDelayed(answerCallOut, 3500);
+                listenSoon(60);
+                return;
+            }
+            // said "hey" twice: answer now
+            h.removeCallbacks(answerCallOut);
+            pendingCallOut = null;
+            ask(heard);
+            return;
+        }
+        h.removeCallbacks(answerCallOut);
+        pendingCallOut = null;
+        ask(stripWakeWord(heard));
+    }
+
     private void interrupted() {
         if (!speaking || avatar == null) return;
         voice.stop();
@@ -426,8 +463,8 @@ public class OverlayService extends Service {
         avatar.setTalking(false);
         if (player != null && player.isShowing()) player.duck(false);
         avatar.setExpression("surprised");
-        String[] l = {"Mm? Go ahead...", "Oh, sorry, you go.", "Hm? I'm listening.", "Oops, go on..."};
-        showBubble(l[(int) (Math.random() * l.length)]);
+        // just stop and listen - no "go ahead / I'm listening" lines that loop and hide what you said
+        showBubble("Mm?");
         h.postDelayed(() -> { if (avatar != null) avatar.setExpression(brain.emotion.expression()); }, 900);
         listenSoon(80);
     }
@@ -467,6 +504,11 @@ public class OverlayService extends Service {
                     if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER) {
                         failStreak++; listenSoon(Math.min(30000, 2000L * failStreak)); return;
                     }
+                    // the recogniser timed out but already caught some words: use them instead of dropping them
+                    if ((e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && !lastPartial.isEmpty()) {
+                        heard(lastPartial); return;
+                    }
+                    if (pendingCallOut != null) { listenSoon(60); return; }
                     listenSoon(250); // no match / silence: keep listening
                 }
                 @Override public void onResults(Bundle b) {
@@ -474,12 +516,16 @@ public class OverlayService extends Service {
                     failStreak = 0;
                     if (avatar != null) avatar.setListening(false);
                     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    String heard = r != null && !r.isEmpty() ? r.get(0).trim() : "";
-                    if (heard.isEmpty() || !addressed(heard)) { listenSoon(200); return; }
-                    lastHeard = System.currentTimeMillis();
-                    ask(stripWakeWord(heard));
+                    String got = r != null && !r.isEmpty() ? r.get(0).trim() : "";
+                    heard(got.isEmpty() ? lastPartial : got);
                 }
-                @Override public void onPartialResults(Bundle b) {}
+                @Override public void onPartialResults(Bundle b) {
+                    ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (r != null && !r.isEmpty() && !r.get(0).trim().isEmpty()) {
+                        lastPartial = r.get(0).trim();
+                        if (pendingCallOut != null) h.removeCallbacks(answerCallOut); // they're still talking
+                    }
+                }
                 @Override public void onEvent(int t, Bundle b) {}
             });
         }
@@ -487,10 +533,12 @@ public class OverlayService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        lastPartial = "";
         String lang = prefs().getString("listen_lang", "");
         if (lang != null && !lang.isEmpty()) i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
         silenceBeep();
         try { recognizer.startListening(i); } catch (Exception e) { destroyRecognizer(); listenSoon(1500); }
     }

@@ -14,6 +14,14 @@ Awaken is an anime-girl AI companion for Android, inspired by riko_project and A
 - **Settings:** her (your name, voice, size, idle chatter), brain mode, API presets, on-device model download, Online (24/7), skills, About her / Memories / History Atlas, and **About & version** with an update check.
 - **Sharing:** send text from any app to Waken and she answers it in the overlay.
 
+## She follows the conversation (v1.7)
+
+- **"Hey" no longer swallows your sentence.** "Hey, what's 2+2" / "Hey Awaken, I went to the mall" is answered as the question itself. A bare "hey" makes her look up with "Hm?" and wait about 3 seconds for the rest instead of talking over you.
+- **No more "go on / I'm listening" loops.** Interrupting her just stops her and listens; the recogniser keeps partial words, so a timeout doesn't drop what you said.
+- **Replies use your words**: "I failed my exam" -> "Aww, you failed your exam? Are you okay?", "do you like cats", "can you cook", "I want to learn guitar", "my dog is cute" (remembered), "what did I say", "what were we talking about", "you're not listening".
+- **She understands answers to her own questions** (your name, games, food, where you live, music, your day) and yes/no replies, and never says the same line twice in a row.
+- The AI-model prompt now tells her to always answer your latest message and follow topic changes.
+
 ## Voice, mouth and math fixes (v1.6)
 
 - **Her voice plays again.** Fixed the bug where she went silent: after she was interrupted (or a new reply started while one was playing) the audio thread got stuck writing to a paused output, so nothing played until the app was restarted. Each reply now gets a fresh audio output with non-blocking writes.

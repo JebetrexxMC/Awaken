@@ -110,13 +110,27 @@ public class Brain {
         return n > 2;
     }
 
+    /** Keeps track of the conversation so she follows what you actually said (v1.7). */
+    private final Conversation conv = new Conversation();
+    private String turnUser = "";
+
+    /** Called when she says something on her own (idle line / greeting) so a reply to it is understood. */
+    public void noteSaid(String line) { if (line != null) conv.said(line); }
+
     private Reply respond(String raw) {
-        String text = raw.trim();
+        // "hey Awaken, what's 2+2" -> "what's 2+2". Only a bare "hey" gets a short "Hm? Yeah?".
+        String said = raw.trim();
+        String text = Conversation.stripOpener(said);
+        memory.log("user", said);
+        turnUser = said;
+        String name = userName();
+        if (text.isEmpty()) {
+            emotion.perceive(said);
+            return finish(conv.callOutReply(name), "offline");
+        }
         String lower = text.toLowerCase(Locale.ROOT);
-        memory.log("user", text);
         List<String> learned = memory.observe(text);
         emotion.perceive(text);
-        String name = userName();
 
         // ---- memory commands ----
         if (lower.matches(".*\\b(what do you (remember|know) about me|what have you learned about me|show (your )?memories)\\b.*")) {
@@ -325,7 +339,10 @@ public class Brain {
         out = out.replaceAll("\\[(neutral|happy|sad|surprised|thinking|sleepy|angry|gaming|shy)]", "").trim();
         if (expr != null) emotion.setExpression(expr);
         else expr = emotion.expression();
+        // never say the exact same line twice in a row
+        if (out.equals(conv.lastAssistant) && !out.isEmpty()) out = pick("Like I said, ", "Mm, again: ", "Yeah, ") + Character.toLowerCase(out.charAt(0)) + out.substring(1);
         memory.log("assistant", out);
+        conv.turn(turnUser, out);
         return new Reply(out, expr, engine);
     }
 
@@ -340,13 +357,16 @@ public class Brain {
             return "[thinking] " + pick("Hmm, okay... ", "Oh, that one's easy. ", "Wait, let me think— okay. ", "Ooh, I know this. ") + direct;
         }
         if (webSummary != null) return "[happy] " + pick("Okay, I looked it up! ", "Found something. ") + webSummary;
-        if (!learned.isEmpty()) {
+        // follow the conversation first: answers to her questions, "do you like...", reflections of what you said
+        String follow = conv.early(text, name, f -> memory.add("fact", f));
+        if (follow != null) return follow;
+        if (!learned.isEmpty() && !lower.matches(".*\\b(sad|lonely|depressed|tired|stressed|anxious|hurt|sick|hungry|bored)\\b.*")) {
             String fact = learned.get(0).replace("The user's", "your").replace("The user", "you").replace("User asked me to remember:", "")
                     .replace("you likes", "you like").replace("you dislikes", "you dislike").replace("you lives", "you live").replace("you is", "you're").trim();
             return "[happy] " + pick("Ooh, noted. ", "Hehe, okay, I'll remember that. ", "Got it, saving that in my head. ")
-                    + pick("So " + fact + "... tell me more?", "Wait, " + fact + "? I like learning about you.", "") ;
+                    + pick("So " + fact + ". What else should I know about you?", "Wait, " + fact + "? I like learning about you.", "So " + fact + "!") ;
         }
-        if (lower.matches("^(hi|hello|hey|yo|hiya|sup|good (morning|afternoon|evening)|kumusta|musta|hola|konnichiwa)\\b.*")) {
+        if (lower.matches("^(hi|hello|hey|yo|hiya|sup|good (morning|afternoon|evening)|kumusta|musta|hola|konnichiwa)( there)?( awaken| waken)?[!.?]*$")) {
             return "[happy] " + pick("Oh! Hey" + comma + "! I was kinda hoping you'd talk to me. What's up?",
                     "Hi" + comma + "! Hehe, I was just reading about old empires. How's your day going?",
                     "Hey hey" + comma + "! You're here. So... what are we doing today?");
@@ -387,6 +407,9 @@ public class Brain {
         if (lower.matches(".*\\b(you'?re (stupid|dumb|useless)|shut up|i hate you)\\b.*")) {
             return "[angry] " + pick("Hey! That's mean... I'm trying my best, you know.", "Hmph. ...Did something make you upset? You can tell me.");
         }
+        // nothing special: reflect what you said / give her opinion, using your own words
+        String late = conv.late(text, name, f -> memory.add("fact", f));
+        if (late != null) return late;
         // unknown question: try a real encyclopedia match (strict), then the web
         String topic = wikiTopic != null ? wikiTopic : (isQuestion(text) ? text.replaceAll("[?]+$", "") : null);
         if (topic != null) {
@@ -401,11 +424,10 @@ public class Brain {
             }
             return "[sad] Hmm... I honestly don't know that one, and I can't look it up right now. " + pick("Can you tell me about it?", "Teach me?");
         }
-        return "[" + emotion.fromMood() + "] " + pick("Mm-hm... and then what happened?",
-                "Oh, really? Tell me more" + comma + ".",
-                "Hehe, okay. " + curiousQuestion(),
-                "Wait, I wanna hear more about that.",
-                "Hmm... I think I get it. " + curiousQuestion());
+        // nothing matched: answer with her own take on YOUR words, never a generic "tell me more"
+        String fb = conv.fallback(text, name);
+        if (lower.split("\\s+").length >= 6 && Math.random() < 0.25) fb = fb + " " + curiousQuestion();
+        return fb;
     }
 
     /** Questions she asks because she's genuinely curious about the user (fills gaps in her memory first). */
@@ -455,7 +477,7 @@ public class Brain {
         return new String[][]{
                 {"*yawn* Oh... you're still up" + c + "? Okay, I'm here.", "Mm... late night again" + c + "? I'll keep you company."},
                 {"Good morning" + c + "! Did you sleep okay?", "Morning" + c + "! I'm here. Just talk to me anytime."},
-                {"Hey" + c + "! I'm here. Just talk to me, I'm listening.", "Oh, hi" + c + "! What are we doing today?"},
+                {"Hey" + c + "! I'm here. What's up?", "Oh, hi" + c + "! What are we doing today?"},
                 {"Good evening" + c + "! How was your day?", "Hey" + c + ", I'm here. Long day?"}};
     }
 
@@ -465,7 +487,9 @@ public class Brain {
         int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         String[][] g = greetingSets();
         String[] set = hr >= 23 || hr < 5 ? g[0] : hr < 12 ? g[1] : hr < 18 ? g[2] : g[3];
-        return pick(set[0], set[1]);
+        String line = pick(set[0], set[1]);
+        conv.said(line);
+        return line;
     }
 
     public String goodbye() { return pick(GOODBYES[0], GOODBYES[1], GOODBYES[2]); }
@@ -479,13 +503,19 @@ public class Brain {
         // the greeting for right now first, then the next part of the day, then the rest
         for (int k = 0; k < 4; k++) java.util.Collections.addAll(out, g[(now + k) % 4]);
         java.util.Collections.addAll(out, GOODBYES);
-        java.util.Collections.addAll(out, "Hmm?", "Yeah?", "Okay!", "Mm-hm.", "Oh, sorry. Go ahead.", "Hmm, let me think...",
-                "Okay, playing it now.", "Wait, what was that?", "Hehe.", "I'm here.");
+        java.util.Collections.addAll(out, "Hmm?", "Yeah?", "Okay!", "Mm-hm.", "Hmm, let me think...",
+                "Okay, playing it now.", "Hm? Yeah?", "I'm here. What's up?", "Mm? What is it?", "Hehe.", "I'm here.");
         return out;
     }
 
     /** Short line Awaken says on her own while standing on the screen. */
     public String idleLine() {
+        String line = idleLine0();
+        conv.said(line);
+        return line;
+    }
+
+    private String idleLine0() {
         if (Math.random() < 0.35) { String l = cloud.idleLine(); if (l != null) return l; }
         if (Math.random() < 0.35) return "[thinking] " + curiousQuestion();
         String n = userName();
