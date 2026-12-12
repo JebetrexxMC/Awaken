@@ -13,7 +13,7 @@ import java.util.Locale;
  */
 public class EmotionEngine {
     public static final String[] EXPRESSIONS = {
-            "neutral", "happy", "sad", "surprised", "thinking", "sleepy", "angry", "gaming"
+            "neutral", "happy", "sad", "surprised", "thinking", "sleepy", "angry", "gaming", "shy"
     };
 
     private final SharedPreferences prefs;
@@ -30,6 +30,8 @@ public class EmotionEngine {
             "stress", "stressed", "anxious", "worried", "scared", "afraid", "sick", "pain", "awful", "terrible", "fail",
             "failed", "broke", "alone", "miss", "lungkot", "pagod"};
     private static final String[] INSULT = {"stupid", "dumb", "idiot", "useless", "ugly", "shut up", "boring"};
+    private static final String[] FLUSTER = {"cute", "pretty", "beautiful", "gorgeous", "love you", "i like you", "marry", "kiss",
+            "hug", "date me", "girlfriend", "crush", "sexy", "adorable", "you're the best", "headpat", "head pat"};
     private static final String[] SURPRISE = {"wow", "omg", "what?!", "no way", "really?", "seriously", "whoa", "guess what"};
     private static final String[] GAME = {"game", "play", "gaming", "minecraft", "valorant", "mobile legends", "ml ",
             "genshin", "chess", "pokemon", "roblox", "pubg", "codm", "fortnite", "dota", "league", "steam", "quiz", "riddle"};
@@ -91,7 +93,8 @@ public class EmotionEngine {
         } else {
             expression = null;
         }
-        if (count(t, GAME) > 0) { arousal += 0.2f; expression = "gaming"; detected = "games"; }
+        if (count(t, FLUSTER) > 0 && ins == 0) { affection += 0.03f; arousal += 0.15f; expression = "shy"; detected = "compliment"; }
+        else if (count(t, GAME) > 0) { arousal += 0.2f; expression = "gaming"; detected = "games"; }
         else if (count(t, SLEEP) > 0 && ins == 0) { arousal -= 0.2f; expression = "sleepy"; detected = "sleep"; }
         else if (expression == null && count(t, THINK) > 0) { expression = "thinking"; detected = "problem"; }
         if (expression == null) expression = fromMood();

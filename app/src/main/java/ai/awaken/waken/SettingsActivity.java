@@ -154,12 +154,18 @@ public class SettingsActivity extends Activity {
         searx = field("SearXNG URL (optional), e.g. http://192.168.1.100:8888", p.getString("searxng_url", ""), false);
 
         section("Voice & overlay");
+        note("Hands-free: she listens all the time while she's on screen and answers out loud. Just talk. "
+                + "Mute the mic or stop her from the notification. Drag her to move her.");
+        check("Hands-free voice chat (always listening)", "hands_free", true);
+        check("Only answer when I say \"Awaken\" (for noisy places)", "wake_word", false);
+        check("Hide the mic beep (mutes media for a moment when nothing is playing)", "silence_beep", true);
+        check("Stand on the bottom edge of the screen", "stand_on_edge", true);
         check("Speak replies out loud", "voice_on", true);
         check("Appear on screen automatically when you leave the app", "auto_overlay", true);
         check("Let her talk on her own sometimes (idle chatter)", "idle_chat", true);
         slider("Voice pitch", "voice_pitch", 0.6f, 2.0f, 1.25f);
         slider("Voice speed", "voice_rate", 0.6f, 1.8f, 1.05f);
-        sliderInt("Overlay size (dp)", "overlay_size", 140, 420, 230);
+        sliderInt("Her height on screen (% of screen)", "overlay_height_pct", 25, 85, 52);
 
         section("Skills (extensions)");
         TextView skillList = note("Loading skills…");

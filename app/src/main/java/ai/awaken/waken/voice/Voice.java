@@ -13,7 +13,7 @@ import java.util.Set;
  * (kokoro-onnx / fish-speech can be used through the companion server for neural voices.)
  */
 public class Voice {
-    public interface Listener { void onSpeaking(boolean speaking); }
+    public interface Listener { void onSpeaking(boolean speaking); default void onWord() {} }
 
     private static Voice instance;
     private TextToSpeech tts;
@@ -37,6 +37,7 @@ public class Voice {
                     @Override public void onStart(String id) { if (listener != null) listener.onSpeaking(true); }
                     @Override public void onDone(String id) { if (listener != null) listener.onSpeaking(false); }
                     @Override public void onError(String id) { if (listener != null) listener.onSpeaking(false); }
+                    @Override public void onRangeStart(String id, int start, int end, int frame) { if (listener != null) listener.onWord(); }
                 });
             }
         });
@@ -62,17 +63,23 @@ public class Voice {
 
     public void setListener(Listener l) { listener = l; }
 
-    public void speak(String text) {
-        if (!ready || !prefs.getBoolean("voice_on", true)) return;
+    public boolean isReady() { return ready; }
+
+    /** Speaks the text. Returns false (and speaks nothing) when voice is off or TTS isn't ready. */
+    public boolean speak(String text) {
+        if (!ready || !prefs.getBoolean("voice_on", true)) return false;
         String clean = text.replaceAll("```[\\s\\S]*?```", " I put the code on screen. ")
                 .replaceAll("https?://\\S+", "")
                 .replaceAll("\\*[^*]{1,40}\\*", "")
-                .replaceAll("[#*_`>|]", "")
+                .replaceAll("\\(Offline encyclopedia:[^)]*\\)", "")
+                .replaceAll("[#*_`>|•]", "")
                 .trim();
+        if (clean.isEmpty()) return false;
         if (clean.length() > 600) clean = clean.substring(0, 600);
         tts.setPitch(prefs.getFloat("voice_pitch", 1.25f));
         tts.setSpeechRate(prefs.getFloat("voice_rate", 1.05f));
         tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "awaken-" + System.nanoTime());
+        return true;
     }
 
     public void stop() { if (tts != null) tts.stop(); }

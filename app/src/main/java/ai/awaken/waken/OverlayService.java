@@ -6,7 +6,6 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -14,6 +13,7 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -27,59 +27,59 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Locale;
 
 import ai.awaken.waken.brain.Brain;
-import ai.awaken.waken.ui.Avatar;
+import ai.awaken.waken.ui.AvatarView;
 import ai.awaken.waken.voice.Voice;
 
 /**
- * Awaken as a 2D VTuber overlay that stays on top of every app.
- * Tap her to talk, drag her anywhere, long-press to open Waken, stop her from the notification.
+ * Awaken standing on the bottom edge of your screen like a desktop VTuber (riko / AIRI style), on top of every app.
+ * Hands-free: she listens all the time and answers with her voice. The only touch interaction is dragging her.
+ * Stop / mute / hide from the notification.
  */
 public class OverlayService extends Service {
     public static final String ACTION_STOP = "ai.awaken.waken.STOP";
     public static final String ACTION_TOGGLE = "ai.awaken.waken.TOGGLE";
+    public static final String ACTION_MUTE = "ai.awaken.waken.MUTE";
     public static final String ACTION_SAY = "ai.awaken.waken.SAY";
     public static final String ACTION_ASK = "ai.awaken.waken.ASK";
     private static final String CHANNEL = "awaken_overlay";
     public static volatile boolean running = false;
 
     private WindowManager wm;
-    private WindowManager.LayoutParams lp;
-    private LinearLayout root, panel;
+    private WindowManager.LayoutParams lp, blp;
+    private AvatarView avatar;
     private TextView bubble;
-    private ImageView avatar;
-    private EditText input;
     private final Handler h = new Handler(Looper.getMainLooper());
     private Brain brain;
     private Voice voice;
+    private AudioManager audio;
     private SpeechRecognizer recognizer;
-    private int spriteH;
-    private boolean hidden = false, leaving = false;
-    private final Runnable hideBubble = () -> bubble.animate().alpha(0f).setDuration(300).withEndAction(() -> bubble.setVisibility(View.GONE)).start();
+    private int figH, figW;
+    private boolean hidden = false, leaving = false, micMuted = false, speaking = false, thinking = false, listeningNow = false;
+    private int failStreak = 0;
+    private long lastHeard = System.currentTimeMillis();
+
+    private final Runnable hideBubble = () -> { if (bubble != null) bubble.animate().alpha(0f).setDuration(300).withEndAction(() -> bubble.setVisibility(View.GONE)).start(); };
+    private final Runnable restartListen = this::listen;
     private final Runnable idle = new Runnable() {
         @Override public void run() {
-            if (prefs().getBoolean("idle_chat", true) && panel.getVisibility() != View.VISIBLE && !hidden) {
+            boolean quiet = System.currentTimeMillis() - lastHeard > 3 * 60_000L;
+            if (prefs().getBoolean("idle_chat", true) && !hidden && !speaking && !thinking && quiet) {
                 String line = brain.idleLine();
                 String expr = line.replaceAll("^\\[(\\w+)].*", "$1");
-                say(line.replaceFirst("^\\[\\w+]\\s*", ""), expr, false);
+                say(line.replaceFirst("^\\[\\w+]\\s*", ""), expr, true);
             }
-            h.postDelayed(this, (4 + (long) (Math.random() * 5)) * 60_000L);
+            h.postDelayed(this, (4 + (long) (Math.random() * 6)) * 60_000L);
         }
     };
 
@@ -92,17 +92,19 @@ public class OverlayService extends Service {
         super.onCreate();
         brain = Brain.get(this);
         voice = Voice.get(this);
+        audio = (AudioManager) getSystemService(AUDIO_SERVICE);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) { leave(); return START_NOT_STICKY; }
-        startInForeground();
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY; }
-        boolean fresh = root == null;
+        if (ACTION_MUTE.equals(action)) { micMuted = !micMuted; if (micMuted) stopListening(); else listenSoon(300); }
+        startInForeground();
+        boolean fresh = avatar == null;
         if (fresh) createOverlay();
         if (ACTION_TOGGLE.equals(action)) toggleHidden();
-        else if (!fresh && hidden) toggleHidden(); // "Launch" again brings her back
+        else if (!fresh && hidden && !ACTION_MUTE.equals(action)) toggleHidden();
         if (ACTION_ASK.equals(action) && intent.getStringExtra("text") != null) {
             final String q = intent.getStringExtra("text");
             h.postDelayed(() -> ask(q), fresh ? 2600 : 0);
@@ -114,6 +116,8 @@ public class OverlayService extends Service {
         return START_STICKY;
     }
 
+    private boolean hasMic() { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+
     private void startInForeground() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CHANNEL) == null) {
@@ -124,110 +128,97 @@ public class OverlayService extends Service {
         int pf = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, OverlayService.class).setAction(ACTION_STOP), pf);
         PendingIntent toggle = PendingIntent.getService(this, 2, new Intent(this, OverlayService.class).setAction(ACTION_TOGGLE), pf);
+        PendingIntent mute = PendingIntent.getService(this, 4, new Intent(this, OverlayService.class).setAction(ACTION_MUTE), pf);
         PendingIntent open = PendingIntent.getActivity(this, 3, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), pf);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_awaken)
                 .setContentTitle("Awaken is on your screen")
-                .setContentText("Tap her to talk · drag to move · Stop here anytime")
+                .setContentText(micMuted ? "Mic muted · drag her to move · Stop here anytime" : "Just talk to her · drag her to move · Stop here anytime")
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setColor(0xFFE11D48)
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
+                .addAction(new Notification.Action.Builder(null, micMuted ? "Unmute mic" : "Mute mic", mute).build())
                 .addAction(new Notification.Action.Builder(null, "Hide / Show", toggle).build())
-                .addAction(new Notification.Action.Builder(null, "Open Waken", open).build())
                 .build();
-        if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(7, n);
+        if (Build.VERSION.SDK_INT >= 34) {
+            int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+            if (hasMic()) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            try { startForeground(7, n, type); }
+            catch (Exception e) { startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); }
+        } else if (Build.VERSION.SDK_INT >= 30 && hasMic()) {
+            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        } else startForeground(7, n);
     }
 
     private void createOverlay() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        spriteH = dp(prefs().getInt("overlay_size", 230));
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int pct = Math.max(25, Math.min(85, prefs().getInt("overlay_height_pct", 52)));
+        figH = Math.max(dp(220), dm.heightPixels * pct / 100);
+        figW = figH * 1024 / 1536;
 
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        // ---- her body: the only touchable window (drag to move) ----
+        avatar = new AvatarView(this);
+        avatar.setFigureHeight(figH);
+        avatar.setExpression(startExpression());
+        lp = new WindowManager.LayoutParams(figW, figH,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.START;
+        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        lp.x = clampX(prefs().getInt("overlay_px", dm.widthPixels - figW + figW / 8));
+        lp.y = prefs().getBoolean("stand_on_edge", true) ? edgeY() : prefs().getInt("overlay_py", 0);
+        wm.addView(avatar, lp);
 
+        // ---- subtitle bubble above her head: click-through ----
         bubble = new TextView(this);
         bubble.setTextColor(Color.parseColor("#0F172A"));
-        bubble.setTextSize(13.5f);
-        bubble.setMaxWidth(dp(250));
-        bubble.setMaxLines(9);
+        bubble.setTextSize(14f);
+        bubble.setMaxLines(6);
         bubble.setEllipsize(TextUtils.TruncateAt.END);
-        bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
+        bubble.setPadding(dp(12), dp(8), dp(12), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor("#F8FAFC"));
         bg.setCornerRadius(dp(16));
         bg.setStroke(dp(2), Color.parseColor("#38BDF8"));
         bubble.setBackground(bg);
         bubble.setVisibility(View.GONE);
-        bubble.setOnClickListener(v -> {
-            // tap to expand long answers, tap again to shrink
-            boolean expand = bubble.getMaxLines() < 30;
-            bubble.setMaxLines(expand ? 40 : 9);
-            bubble.setMaxWidth(dp(expand ? 300 : 250));
-            h.removeCallbacks(hideBubble);
-            h.postDelayed(hideBubble, expand ? 60000 : 8000);
-        });
-        bubble.setOnLongClickListener(v -> {
-            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Awaken", bubble.getText()));
-            android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show();
-            return true;
-        });
-        root.addView(bubble, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.HORIZONTAL);
-        panel.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable pbg = new GradientDrawable();
-        pbg.setColor(Color.parseColor("#E60B1026"));
-        pbg.setCornerRadius(dp(22));
-        pbg.setStroke(dp(1), Color.parseColor("#E11D48"));
-        panel.setBackground(pbg);
-        panel.setPadding(dp(6), dp(4), dp(6), dp(4));
-        input = new EditText(this);
-        input.setHint("Talk to Awaken…");
-        input.setHintTextColor(Color.parseColor("#94A3B8"));
-        input.setTextColor(Color.WHITE);
-        input.setTextSize(14);
-        input.setSingleLine(true);
-        input.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        input.setBackground(null);
-        input.setOnEditorActionListener((v, id, ev) -> {
-            if (id == EditorInfo.IME_ACTION_SEND || (ev != null && ev.getKeyCode() == KeyEvent.KEYCODE_ENTER)) { send(); return true; }
-            return false;
-        });
-        panel.addView(input, new LinearLayout.LayoutParams(dp(170), LinearLayout.LayoutParams.WRAP_CONTENT));
-        panel.addView(smallButton("🎤", v -> listen()));
-        panel.addView(smallButton("➤", v -> send()));
-        panel.addView(smallButton("✕", v -> closePanel()));
-        panel.setVisibility(View.GONE);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        plp.topMargin = dp(4);
-        root.addView(panel, plp);
-
-        avatar = new ImageView(this);
-        avatar.setAdjustViewBounds(true);
-        avatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Avatar.setExpression(avatar, startExpression(), spriteH);
-        root.addView(avatar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, spriteH));
-
-        lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        blp = new WindowManager.LayoutParams(Math.max(dp(220), (int) (figW * 1.1f)), WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.START;
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        lp.x = prefs().getInt("overlay_x", dm.widthPixels - dp(170));
-        lp.y = prefs().getInt("overlay_y", dm.heightPixels - spriteH - dp(180));
-        wm.addView(root, lp);
-        attachTouch();
-        Avatar.startIdle(avatar);
+        blp.gravity = Gravity.BOTTOM | Gravity.START;
+        blp.alpha = 0.8f; // ≤ 0.8 lets touches pass through to the app underneath (Android 12+ rule)
+        placeBubble();
+        wm.addView(bubble, blp);
+
+        attachDrag();
         runIn();
-        voice.setListener(speaking -> h.post(() -> { if (speaking && avatar != null) Avatar.hop(avatar); }));
-        h.postDelayed(idle, 3 * 60_000L);
+        voice.setListener(new Voice.Listener() {
+            @Override public void onSpeaking(boolean s) { h.post(() -> onVoice(s)); }
+            @Override public void onWord() { h.post(() -> { if (avatar != null) avatar.onWord(); }); }
+        });
+        h.postDelayed(idle, 4 * 60_000L);
+    }
+
+    /** y offset from the bottom so her figure stands on the bottom edge of the screen (under the nav bar). */
+    private int edgeY() { return -dp(2); }
+
+    private int clampX(int x) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        return Math.max(-figW / 3, Math.min(w - figW * 2 / 3, x));
+    }
+
+    private void placeBubble() {
+        if (blp == null) return;
+        int w = getResources().getDisplayMetrics().widthPixels;
+        blp.x = Math.max(dp(6), Math.min(w - blp.width - dp(6), lp.x + figW / 2 - blp.width / 2));
+        blp.y = lp.y + (int) (figH * 0.93f);
+        try { wm.updateViewLayout(bubble, blp); } catch (Exception ignored) {}
     }
 
     private String startExpression() {
@@ -235,37 +226,24 @@ public class OverlayService extends Service {
         return (hr >= 23 || hr < 5) ? "sleepy" : "happy";
     }
 
-    private Button smallButton(String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(15);
-        b.setBackground(null);
-        b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(8), 0, dp(8), 0);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    /** She runs in from the side of the screen with little hops. */
+    /** She walks in from the screen edge and greets you. */
     private void runIn() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         final int target = lp.x;
-        boolean fromRight = target > dm.widthPixels / 2;
-        int start = fromRight ? dm.widthPixels + dp(40) : -dp(260);
-        slideX(start, target, 1100, () -> {
-            Avatar.hop(avatar);
-            say(greeting(brain.userName()), startExpression(), true);
-        });
-        for (int i = 0; i < 5; i++) h.postDelayed(() -> Avatar.hop(avatar), i * 220L);
+        boolean fromRight = target > dm.widthPixels / 2 - figW / 2;
+        int start = fromRight ? dm.widthPixels + dp(20) : -figW - dp(20);
+        slideX(start, target, 1200, () -> say(brain.greeting(), startExpression(), true));
     }
 
     private void slideX(int from, int to, long ms, Runnable end) {
         android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, to);
         va.setDuration(ms);
+        va.setInterpolator(new android.view.animation.DecelerateInterpolator());
         va.addUpdateListener(a -> {
-            if (root == null) return;
+            if (avatar == null) return;
             lp.x = (int) a.getAnimatedValue();
-            try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
+            try { wm.updateViewLayout(avatar, lp); } catch (Exception ignored) {}
+            placeBubble();
         });
         va.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) { if (end != null) end.run(); }
@@ -273,69 +251,70 @@ public class OverlayService extends Service {
         va.start();
     }
 
-    private String greeting(String n) {
-        String c = n == null ? "" : ", " + n;
-        int hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        if (hr >= 23 || hr < 5) return "*yawn* I'm here" + c + "... tap me if you need anything.";
-        if (hr < 12) return "Good morning" + c + "! I'll stay right here. Tap me to talk.";
-        if (hr < 18) return "I'm here" + c + "! Tap me anytime.";
-        return "Good evening" + c + "! I'll keep you company.";
-    }
-
-    /** She waves and runs off the screen, then the service stops. */
+    /** She waves and walks off the screen, then the service stops. */
     private void leave() {
         if (leaving) return;
         leaving = true;
+        stopListening();
         voice.stop();
-        if (avatar == null || root == null) { shutdown(); return; }
-        Avatar.setExpression(avatar, "happy", spriteH);
-        showBubble("Bye bye! Call me anytime.");
+        if (avatar == null) { shutdown(); return; }
+        avatar.setExpression("happy");
+        showBubble(brain.goodbye());
+        voice.speak(bubble.getText().toString());
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        boolean right = lp.x > dm.widthPixels / 2;
-        h.postDelayed(() -> {
-            for (int i = 0; i < 4; i++) h.postDelayed(() -> Avatar.hop(avatar), i * 200L);
-            slideX(lp.x, right ? dm.widthPixels + dp(40) : -dp(300), 900, this::shutdown);
-        }, 900);
+        boolean right = lp.x + figW / 2 > dm.widthPixels / 2;
+        h.postDelayed(() -> slideX(lp.x, right ? dm.widthPixels + dp(20) : -figW - dp(20), 1000, this::shutdown), 1400);
     }
 
     private void shutdown() {
         running = false;
         h.removeCallbacksAndMessages(null);
-        if (root != null && wm != null) { try { wm.removeView(root); } catch (Exception ignored) {} }
-        root = null;
+        destroyRecognizer();
+        removeWindows();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }
 
-    private void toggleHidden() {
-        hidden = !hidden;
-        root.setVisibility(hidden ? View.GONE : View.VISIBLE);
+    private void removeWindows() {
+        if (wm == null) return;
+        if (avatar != null) { try { wm.removeView(avatar); } catch (Exception ignored) {} }
+        if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} }
+        avatar = null; bubble = null;
     }
 
-    private void attachTouch() {
+    private void toggleHidden() {
+        hidden = !hidden;
+        avatar.setVisibility(hidden ? View.GONE : View.VISIBLE);
+        bubble.setVisibility(View.GONE);
+        if (hidden) stopListening(); else listenSoon(400);
+    }
+
+    /** Drag is the only touch interaction. She keeps standing on the bottom edge unless "stand on edge" is off. */
+    private void attachDrag() {
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         avatar.setOnTouchListener(new View.OnTouchListener() {
-            float sx, sy; int ox, oy; boolean moved, longPressed;
-            final Runnable longPress = () -> { longPressed = true; openApp(); };
+            float sx, sy; int ox, oy; boolean moved; String before;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
-                        sx = e.getRawX(); sy = e.getRawY(); ox = lp.x; oy = lp.y; moved = false; longPressed = false;
-                        h.postDelayed(longPress, 650);
+                        sx = e.getRawX(); sy = e.getRawY(); ox = lp.x; oy = lp.y; moved = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
-                        if (!moved && Math.hypot(dx, dy) > slop) { moved = true; h.removeCallbacks(longPress); Avatar.setExpression(avatar, "surprised", spriteH); }
-                        if (moved) { lp.x = ox + (int) dx; lp.y = oy + (int) dy; wm.updateViewLayout(root, lp); }
+                        if (!moved && Math.hypot(dx, dy) > slop) { moved = true; before = avatar.expression(); avatar.setExpression("surprised"); }
+                        if (moved) {
+                            lp.x = clampX(ox + (int) dx);
+                            lp.y = Math.max(edgeY(), oy - (int) dy); // gravity is BOTTOM, so y grows upward
+                            wm.updateViewLayout(avatar, lp);
+                            placeBubble();
+                        }
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
-                        h.removeCallbacks(longPress);
                         if (moved) {
-                            prefs().edit().putInt("overlay_x", lp.x).putInt("overlay_y", lp.y).apply();
-                            Avatar.setExpression(avatar, brain.emotion.expression(), spriteH);
-                        } else if (!longPressed) {
-                            onTapped();
+                            if (prefs().getBoolean("stand_on_edge", true) && lp.y != edgeY()) dropToEdge();
+                            prefs().edit().putInt("overlay_px", lp.x).putInt("overlay_py", lp.y).apply();
+                            h.postDelayed(() -> { if (avatar != null) avatar.setExpression(before != null ? before : brain.emotion.expression()); }, 500);
                         }
                         return true;
                 }
@@ -344,95 +323,167 @@ public class OverlayService extends Service {
         });
     }
 
-    private void onTapped() {
-        Avatar.hop(avatar);
-        if (panel.getVisibility() == View.VISIBLE) { closePanel(); return; }
-        panel.setVisibility(View.VISIBLE);
-        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-        wm.updateViewLayout(root, lp);
-        input.requestFocus();
-        h.postDelayed(() -> {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
-        }, 150);
-        String[] hellos = {"Yes? I'm listening.", "Hm? What's up?", "Need me?", "Hehe, that tickles. What is it?"};
-        say(hellos[(int) (Math.random() * hellos.length)], "happy", false);
+    /** Lands back on the bottom edge with a little bounce. */
+    private void dropToEdge() {
+        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(lp.y, edgeY());
+        va.setDuration(Math.min(600, 200 + lp.y / 4));
+        va.setInterpolator(new android.view.animation.BounceInterpolator());
+        va.addUpdateListener(a -> {
+            if (avatar == null) return;
+            lp.y = (int) a.getAnimatedValue();
+            try { wm.updateViewLayout(avatar, lp); } catch (Exception ignored) {}
+            placeBubble();
+        });
+        va.start();
     }
 
-    private void closePanel() {
-        panel.setVisibility(View.GONE);
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
-        lp.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-        wm.updateViewLayout(root, lp);
+    // ------------------------------------------------------------------ voice loop
+    private void onVoice(boolean s) {
+        speaking = s;
+        if (avatar != null) avatar.setTalking(s);
+        if (s) stopListening();
+        else listenSoon(450);
     }
 
-    private void send() {
-        String t = input.getText().toString().trim();
-        if (t.isEmpty()) return;
-        input.setText("");
-        ask(t);
+    private void listenSoon(long ms) {
+        h.removeCallbacks(restartListen);
+        h.postDelayed(restartListen, ms);
     }
 
-    private void ask(String t) {
-        Avatar.setExpression(avatar, "thinking", spriteH);
-        showBubble("…");
-        brain.ask(t, r -> say(r.text, r.expression, true));
-    }
+    private boolean handsFree() { return prefs().getBoolean("hands_free", true); }
 
     private void listen() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            say("I need microphone permission first. Open Waken and tap the mic once.", "sad", true);
+        if (avatar == null || leaving || hidden || micMuted || speaking || thinking || !handsFree()) return;
+        if (!hasMic()) {
+            if (failStreak++ == 0) say("Um... I can't hear you. Open Waken once and allow the microphone, okay?", "sad", true);
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { say("Speech recognition isn't available on this phone.", "sad", true); return; }
-        if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-        recognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle b) { showBubble("🎤 Listening…"); Avatar.setExpression(avatar, "surprised", spriteH); }
-            @Override public void onBeginningOfSpeech() {}
-            @Override public void onRmsChanged(float v) {}
-            @Override public void onBufferReceived(byte[] b) {}
-            @Override public void onEndOfSpeech() {}
-            @Override public void onError(int e) { say("Sorry, I didn't catch that.", "sad", false); }
-            @Override public void onResults(Bundle b) {
-                ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (r != null && !r.isEmpty()) ask(r.get(0));
-            }
-            @Override public void onPartialResults(Bundle b) {}
-            @Override public void onEvent(int t, Bundle b) {}
-        });
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            if (failStreak++ == 0) say("Your phone doesn't have speech recognition... install Google app or Speech Services and I'll hear you.", "sad", true);
+            return;
+        }
+        if (recognizer == null) {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle b) { listeningNow = true; if (avatar != null) avatar.setListening(true); }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float v) {}
+                @Override public void onBufferReceived(byte[] b) {}
+                @Override public void onEndOfSpeech() { if (avatar != null) avatar.setListening(false); }
+                @Override public void onError(int e) {
+                    listeningNow = false;
+                    if (avatar != null) avatar.setListening(false);
+                    if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) return;
+                    if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == SpeechRecognizer.ERROR_CLIENT) {
+                        destroyRecognizer(); listenSoon(1200); return;
+                    }
+                    if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER) {
+                        failStreak++; listenSoon(Math.min(30000, 2000L * failStreak)); return;
+                    }
+                    listenSoon(250); // no match / silence: keep listening
+                }
+                @Override public void onResults(Bundle b) {
+                    listeningNow = false;
+                    failStreak = 0;
+                    if (avatar != null) avatar.setListening(false);
+                    ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String heard = r != null && !r.isEmpty() ? r.get(0).trim() : "";
+                    if (heard.isEmpty() || !addressed(heard)) { listenSoon(200); return; }
+                    lastHeard = System.currentTimeMillis();
+                    ask(stripWakeWord(heard));
+                }
+                @Override public void onPartialResults(Bundle b) {}
+                @Override public void onEvent(int t, Bundle b) {}
+            });
+        }
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        recognizer.startListening(i);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        String lang = prefs().getString("listen_lang", "");
+        if (lang != null && !lang.isEmpty()) i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L);
+        silenceBeep();
+        try { recognizer.startListening(i); } catch (Exception e) { destroyRecognizer(); listenSoon(1500); }
+    }
+
+    /** The recogniser beeps every time it restarts; mute media for a moment when nothing else is playing. */
+    private void silenceBeep() {
+        if (!prefs().getBoolean("silence_beep", true) || audio == null || audio.isMusicActive()) return;
+        try {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+            h.postDelayed(() -> { try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {} }, 600);
+        } catch (Exception ignored) {}
+    }
+
+    private boolean addressed(String heard) {
+        if (!prefs().getBoolean("wake_word", false)) return true;
+        String l = heard.toLowerCase(Locale.ROOT);
+        return l.contains("awaken") || l.contains("a wake in") || l.contains("awake in") || l.contains("waken");
+    }
+
+    private static String stripWakeWord(String s) {
+        String t = s.replaceFirst("(?i)^\\s*(hey|hi|okay|ok)?\\s*(awaken|a wake in|awake in|waken)[,!.]?\\s*", "").trim();
+        return t.isEmpty() ? s : t;
+    }
+
+    private void stopListening() {
+        h.removeCallbacks(restartListen);
+        if (recognizer != null && listeningNow) { try { recognizer.cancel(); } catch (Exception ignored) {} }
+        listeningNow = false;
+        if (avatar != null) avatar.setListening(false);
+    }
+
+    private void destroyRecognizer() {
+        if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ignored) {} }
+        recognizer = null;
+        listeningNow = false;
+    }
+
+    // ------------------------------------------------------------------ talking
+    private void ask(String t) {
+        if (avatar == null) return;
+        thinking = true;
+        stopListening();
+        avatar.setExpression("thinking");
+        showBubble("“" + t + "”");
+        brain.ask(t, r -> {
+            thinking = false;
+            say(r.text, r.expression, true);
+        });
     }
 
     private void say(String text, String expr, boolean speak) {
-        if (root == null) return;
-        if (expr != null) Avatar.setExpression(avatar, expr, spriteH);
+        if (avatar == null) return;
+        if (expr != null) avatar.setExpression(expr);
         showBubble(text);
-        Avatar.hop(avatar);
-        if (speak) voice.speak(text);
+        boolean spoke = speak && voice.speak(text);
+        if (!spoke) {
+            // no voice: animate her mouth for a moment so she still looks like she's talking, then keep listening
+            avatar.setTalking(true);
+            h.postDelayed(() -> { if (avatar != null) avatar.setTalking(false); }, Math.min(6000, 400 + text.length() * 45L));
+            listenSoon(Math.min(6000, 500 + text.length() * 45L));
+        }
     }
 
     private void showBubble(String text) {
+        if (bubble == null) return;
         h.removeCallbacks(hideBubble);
-        bubble.setMaxLines(9);
         bubble.setText(text);
+        if (hidden) return;
         bubble.setVisibility(View.VISIBLE);
         bubble.setAlpha(0f);
         bubble.animate().alpha(1f).setDuration(200).start();
-        h.postDelayed(hideBubble, Math.min(20000, 5000 + text.length() * 45L));
-    }
-
-    private void openApp() {
-        startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        placeBubble();
+        h.postDelayed(hideBubble, Math.min(20000, 4000 + text.length() * 60L));
     }
 
     @Override public void onDestroy() {
         running = false;
         h.removeCallbacksAndMessages(null);
-        if (recognizer != null) recognizer.destroy();
-        if (root != null && wm != null) { try { wm.removeView(root); } catch (Exception ignored) {} }
+        destroyRecognizer();
+        removeWindows();
         super.onDestroy();
     }
 }

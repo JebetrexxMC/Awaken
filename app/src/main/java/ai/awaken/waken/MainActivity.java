@@ -32,7 +32,7 @@ import ai.awaken.waken.voice.Voice;
 
 /**
  * Home screen: just Awaken, a Launch button, a Stop button and the settings gear.
- * Talking happens with the on-screen overlay (tap her after launching).
+ * Talking happens hands-free by voice with the on-screen overlay after launching.
  */
 public class MainActivity extends Activity {
     static final int C_BG = 0xFF0B1026, C_CARD = 0xFF141B3D, C_RED = 0xFFE11D48, C_BLUE = 0xFF38BDF8, C_NAVY = 0xFF1E3A8A, C_TEXT = 0xFFF1F5F9, C_MUTED = 0xFF94A3B8;

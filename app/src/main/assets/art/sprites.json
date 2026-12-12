@@ -1,0 +1,80 @@
+{
+ "size": [
+  1024,
+  1536
+ ],
+ "patches": {
+  "neutral_talk": [
+   460,
+   365
+  ],
+  "neutral_blink": [
+   365,
+   245
+  ],
+  "happy_talk": [
+   460,
+   365
+  ],
+  "happy_blink": [
+   365,
+   245
+  ],
+  "sad_talk": [
+   460,
+   365
+  ],
+  "sad_blink": [
+   365,
+   245
+  ],
+  "surprised_talk": [
+   460,
+   365
+  ],
+  "surprised_blink": [
+   365,
+   245
+  ],
+  "thinking_talk": [
+   460,
+   365
+  ],
+  "thinking_blink": [
+   365,
+   245
+  ],
+  "sleepy_talk": [
+   460,
+   365
+  ],
+  "sleepy_blink": [
+   365,
+   245
+  ],
+  "angry_talk": [
+   460,
+   365
+  ],
+  "angry_blink": [
+   365,
+   245
+  ],
+  "gaming_talk": [
+   460,
+   365
+  ],
+  "gaming_blink": [
+   365,
+   245
+  ],
+  "shy_talk": [
+   460,
+   365
+  ],
+  "shy_blink": [
+   365,
+   245
+  ]
+ }
+}

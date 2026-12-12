@@ -1,13 +1,16 @@
 # Awaken — Waken.apk
 
-Awaken is an anime-girl AI companion for Android, inspired by riko_project and AIRI. She's 18, 172 cm, with red-to-blue hair and sky-blue eyes. She's loyal, a genius, calm, and sometimes funny. She loves games, reading, history, sleep, food, and helping. When you tap **Launch**, she runs onto your screen as a 2D VTuber-style overlay and stays there, even outside the app, until you tap **Stop** in her notification.
+Awaken is an anime-girl AI companion for Android, inspired by riko_project and AIRI. She's 18, 172 cm, with red-to-blue hair and sky-blue / crimson eyes, drawn in a soft Live2D VTuber style. She's loyal, a genius, calm, and sometimes funny. She loves games, reading, history, sleep, food, and helping. When you tap **Launch**, she walks onto your screen and stands on the bottom edge, like riko or AIRI on a desktop. She stays there, even outside the app, until you tap **Stop** in her notification. You talk to her by voice only, hands-free.
 
-<p align="center"><img src="app/src/main/assets/art/awaken_happy.png" width="260"> <img src="app/src/main/assets/art/awaken_gaming.png" width="260"></p>
+<p align="center"><img src="app/src/main/assets/art/awaken_happy.png" width="260"> <img src="app/src/main/assets/art/awaken_shy.png" width="260"></p>
 
 ## The app
 - **Main screen:** only **Launch**, **Stop**, and a **settings gear**.
-- **Overlay:** drag her anywhere. Tap her to open the chat box (type or use the mic). Tap a speech bubble to expand it, and long-press to copy it. She has 8 expressions, breathing/idle motion, idle chatter, and voice.
-- **Notification:** Stop, Hide/Show, and Open.
+- **Overlay:** she stands on the bottom edge, about half the screen tall (adjustable). Dragging her is the only touch interaction; when you let go she lands back on the edge.
+- **Hands-free voice:** she's always listening while she's on screen. Just talk, and she answers out loud with lip-sync. There's an optional "only when I say Awaken" mode. Subtitles appear above her head and let touches pass through.
+- **Live2D-style rig:** 9 expressions (including shy), random blinking, a mouth that moves with her voice, breathing and a gentle sway pivoting at her feet, and cross-fades between expressions.
+- **Talks like a person:** short, casual replies, curious follow-up questions, flustered when complimented, and knows who she is and who made her.
+- **Notification:** Stop, Mute/Unmute mic, and Hide/Show.
 - **Settings:** her (your name, voice, size, idle chatter), brain mode, API presets, on-device model download, Online (24/7), skills, About her / Memories / History Atlas, and **About & version** with an update check.
 - **Sharing:** send text from any app to Waken and she answers it in the overlay.
 

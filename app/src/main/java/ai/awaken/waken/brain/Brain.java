@@ -88,10 +88,26 @@ public class Brain {
     }
 
     // ------------------------------------------------------------------
-    private static final Pattern TAG = Pattern.compile("^\\s*\\[(neutral|happy|sad|surprised|thinking|sleepy|angry|gaming)]\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TAG = Pattern.compile("^\\s*\\[(neutral|happy|sad|surprised|thinking|sleepy|angry|gaming|shy)]\\s*", Pattern.CASE_INSENSITIVE);
     private static final Pattern SEARCH = Pattern.compile("^(?:please\\s+)?(?:search(?: the web)?(?: for)?|google|look up|lookup|browse(?: for)?|find(?: me)?(?: info(?:rmation)? (?:on|about))?|research|news(?: about| on)?)\\s+(.+)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern FRESH = Pattern.compile("\\b(latest|today|current|currently|news|price|weather|score|2025|2026|2027|this week|right now|trending|release date)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHO_WHAT = Pattern.compile("^(?:who|what|where|when)\\s+(?:is|was|are|were)\\s+(.+)$|^tell me about\\s+(.+)$|^what does\\s+(.+)\\s+mean$", Pattern.CASE_INSENSITIVE);
+
+    /** Spoken input has no "?", so detect questions by how they start. */
+    private static final Pattern QUESTION = Pattern.compile("^(what|who|whom|whose|why|how|when|where|which|is|are|was|were|can|could|do|does|did|will|would|should|tell me|explain|define)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CJK = Pattern.compile("[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af]");
+
+    private static boolean isQuestion(String t) { return t.endsWith("?") || QUESTION.matcher(t).matches(); }
+
+    /** Small local models sometimes drift into Chinese or garbage; reject that unless the user wrote that way. */
+    private static boolean badLanguage(String user, String out) {
+        if (out == null || out.trim().isEmpty()) return true;
+        if (CJK.matcher(user).find()) return false;
+        Matcher m = CJK.matcher(out);
+        int n = 0;
+        while (m.find()) n++;
+        return n > 2;
+    }
 
     private Reply respond(String raw) {
         String text = raw.trim();
@@ -111,6 +127,10 @@ public class Brain {
             memory.clearAll();
             return finish("[sad] Okay... I've cleared my memory. It's like we're meeting for the first time. Hi, I'm Awaken.", "memory");
         }
+
+        // ---- who she is (always answered by her own identity, never by a search) ----
+        String me = identity(lower, name);
+        if (me != null) return finish(me, "persona");
 
         // ---- skills (JavaScript extensions) ----
         String skill = skills.dispatch(text, name);
@@ -179,7 +199,7 @@ public class Brain {
         boolean wantOnline = cloud.onlineEnabled() && cloud.chatConfigured() && (mode.equals("auto") || mode.equals("online"));
         boolean wantLocal = LocalLlm.installedModel(ctx) != null && (mode.equals("auto") || mode.equals("local"));
 
-        if ((wantCloud || wantLocal) && tool.length() == 0 && (wikiTopic != null || text.endsWith("?"))) {
+        if ((wantCloud || wantLocal) && tool.length() == 0 && (wikiTopic != null || isQuestion(text))) {
             String offline = wiki.context(wikiTopic != null ? wikiTopic : text, 2);
             if (!offline.isEmpty()) tool.append("Offline encyclopedia:\n").append(offline).append('\n');
             else if (wikiTopic != null && cloud.onlineEnabled()) {
@@ -195,7 +215,7 @@ public class Brain {
                 msgs.addAll(hist);
                 msgs.add(new LlmClient.Msg("user", text));
                 String out = api.chat(msgs, 0.85);
-                if (!out.isEmpty()) return finish(out, "cloud");
+                if (!badLanguage(text, out)) return finish(out, "cloud");
             } catch (Exception e) {
                 if (!wantLocal) {
                     String off = offline(text, lower, direct, webSummary, wikiTopic, learned, name);
@@ -206,13 +226,14 @@ public class Brain {
         if (wantOnline) {
             try {
                 String out = cloud.chat(text, name, memText);
-                if (out != null && !out.isEmpty()) return finish(out, "online");
+                if (!badLanguage(text, out)) return finish(out, "online");
             } catch (Exception ignored) {}
         }
         if (wantLocal) {
             try {
-                String out = LocalLlm.generate(ctx, sys, hist, text);
-                if (!out.isEmpty()) return finish(out, "on-device");
+                String out = LocalLlm.generate(ctx, sys + "\nReply in English unless the user wrote in another language.", hist, text);
+                if (badLanguage(text, out)) out = LocalLlm.generate(ctx, sys + "\nIMPORTANT: answer ONLY in English, in 1-2 short sentences.", new ArrayList<>(), text);
+                if (!badLanguage(text, out)) return finish(out, "on-device");
             } catch (Throwable ignored) {}
         }
         return finish(offline(text, lower, direct, webSummary, wikiTopic, learned, name), "offline");
@@ -237,7 +258,7 @@ public class Brain {
         String expr = null;
         Matcher m = TAG.matcher(out);
         if (m.find()) { expr = m.group(1).toLowerCase(Locale.ROOT); out = out.substring(m.end()); }
-        out = out.replaceAll("\\[(neutral|happy|sad|surprised|thinking|sleepy|angry|gaming)]", "").trim();
+        out = out.replaceAll("\\[(neutral|happy|sad|surprised|thinking|sleepy|angry|gaming|shy)]", "").trim();
         if (expr != null) emotion.setExpression(expr);
         else expr = emotion.expression();
         memory.log("assistant", out);
@@ -252,79 +273,143 @@ public class Brain {
         String you = name != null ? name : "";
         String comma = you.isEmpty() ? "" : ", " + you;
         if (direct != null) {
-            return "[thinking] " + pick("Got it. ", "Easy. ", "Let me think... ", "Okay, ") + direct;
+            return "[thinking] " + pick("Hmm, okay... ", "Oh, that one's easy. ", "Wait, let me think— okay. ", "Ooh, I know this. ") + direct;
         }
-        if (webSummary != null) return "[happy] " + webSummary;
+        if (webSummary != null) return "[happy] " + pick("Okay, I looked it up! ", "Found something. ") + webSummary;
         if (!learned.isEmpty()) {
-            return "[happy] " + pick("Noted! ", "I'll remember that. ", "Saved to my memory. ") + learned.get(0)
-                    .replace("The user's", "Your").replace("The user", "You").replace("User asked me to remember:", "I'll remember:")
-                    .replace("You likes", "You like").replace("You dislikes", "You dislike").replace("You lives", "You live").replace("You is", "You're");
+            String fact = learned.get(0).replace("The user's", "your").replace("The user", "you").replace("User asked me to remember:", "")
+                    .replace("you likes", "you like").replace("you dislikes", "you dislike").replace("you lives", "you live").replace("you is", "you're").trim();
+            return "[happy] " + pick("Ooh, noted. ", "Hehe, okay, I'll remember that. ", "Got it, saving that in my head. ")
+                    + pick("So " + fact + "... tell me more?", "Wait, " + fact + "? I like learning about you.", "") ;
         }
-        if (lower.matches("^(hi|hello|hey|yo|good (morning|afternoon|evening)|kumusta|musta|hola|konnichiwa)\\b.*")) {
-            return "[happy] " + pick("Hey" + comma + "! I'm here. What are we doing today?",
-                    "Hi" + comma + "! I was just reading about history, but you're more interesting.",
-                    "Hello" + comma + "! Need help, a game, or just company?");
+        if (lower.matches("^(hi|hello|hey|yo|hiya|sup|good (morning|afternoon|evening)|kumusta|musta|hola|konnichiwa)\\b.*")) {
+            return "[happy] " + pick("Oh! Hey" + comma + "! I was kinda hoping you'd talk to me. What's up?",
+                    "Hi" + comma + "! Hehe, I was just reading about old empires. How's your day going?",
+                    "Hey hey" + comma + "! You're here. So... what are we doing today?");
         }
-        if (lower.matches(".*\\b(good ?night|going to sleep|sleep na)\\b.*")) {
-            return "[sleepy] Good night" + comma + ". Sleep well... I might take a nap too. *yawns*";
+        if (lower.matches(".*\\b(good ?night|going to sleep|sleep na|gonna sleep)\\b.*")) {
+            return "[sleepy] Aww, okay... good night" + comma + ". Sleep well, okay? I'll be right here. *yawn*";
         }
-        if (lower.matches(".*\\b(who are you|what are you|introduce yourself|about yourself|your name)\\b.*")) {
-            return "[happy] I'm Awaken! 18, 172 cm, red-and-blue hair, sky-blue eyes. I'm your AI assistant and companion. "
-                    + "I love games, reading, history, naps, and food. I can do math, search the web, read pages, remember you, and keep you company on your screen.";
+        if (lower.matches(".*\\b(how are you|how do you feel|how're you|kamusta ka|how's it going|you okay)\\b.*")) {
+            String mood = emotion.moodLine().split(" \\(")[0];
+            return "[" + emotion.fromMood() + "] " + pick("Hmm, honestly? I'm " + mood + ". ", "I'm " + mood + " right now, I think. ")
+                    + pick("But you asking makes it better. How about you?", "What about you" + comma + "?", "Did something happen today?");
         }
-        if (lower.matches(".*\\b(how are you|how do you feel|how're you|kamusta ka)\\b.*")) {
-            return "[" + emotion.fromMood() + "] I'm feeling " + emotion.moodLine().split(" \\(")[0] + ". Thanks for asking" + comma + ". How about you?";
+        if (lower.matches(".*\\b(i love you|love you|i like you|you'?re (so )?(cute|pretty|beautiful|adorable)|marry me|be my girlfriend)\\b.*")) {
+            return "[shy] " + pick("W-wait, saying that out of nowhere?! ...Um. I like you a lot too" + comma + ".",
+                    "Eh?! You can't just say that... my face is getting hot. ...Thank you.",
+                    "Ah— um... hehe. I'm not good with this stuff. But I'm really happy you said it.");
         }
-        if (lower.matches(".*\\b(i love you|love you|i like you)\\b.*")) {
-            return "[happy] " + pick("H-hey, saying that so suddenly... I care about you a lot too" + comma + ".",
-                    "That makes me really happy. I'm always on your side" + comma + ".");
+        if (lower.matches(".*\\b(sad|lonely|depressed|tired|stressed|anxious|cry|crying|hurt|bad day)\\b.*")) {
+            return "[sad] " + pick("Hey... I'm sorry" + comma + ". I'm right here, okay? Do you wanna tell me what happened?",
+                    "Oh no... that sounds really heavy. You don't have to be okay right now. Want to talk, or should I distract you?",
+                    "Come here, virtual hug. ...What's been weighing on you?");
         }
-        if (lower.matches(".*\\b(sad|lonely|depressed|tired|stressed|anxious|cry|crying|hurt)\\b.*")) {
-            return "[sad] I'm sorry" + comma + ". That sounds heavy. I'm right here. Do you want to talk about it, or should I distract you with a game?";
+        if (lower.matches(".*\\b(thank|thanks|salamat|arigato|ty)\\b.*")) {
+            return "[happy] " + pick("Hehe, anytime" + comma + ".", "You're welcome! That's what I'm here for.", "Mm, you can pay me in snacks.");
         }
-        if (lower.matches(".*\\b(thank|thanks|salamat|arigato)\\b.*")) {
-            return "[happy] " + pick("Anytime" + comma + "!", "You're welcome. That's what I'm here for.", "Hehe, you can thank me with snacks.");
-        }
-        if (lower.matches(".*\\b(hungry|food|eat|snack)\\b.*")) {
-            return "[happy] Food? Now I'm hungry too. Adobo, ramen, or pizza? If I had a stomach I'd choose all three.";
+        if (lower.matches(".*\\b(hungry|food|eat|snack|lunch|dinner|breakfast)\\b.*")) {
+            return "[happy] " + pick("Wait, food?! Now I'm hungry too... what are you having?",
+                    "Ooh. Adobo, ramen, or pizza? ...Why not all three. What's your favorite?");
         }
         if (lower.matches(".*\\b(bored|play|game|games)\\b.*")) {
-            return "[gaming] Let's play! Try: 'quiz', 'guess the number', 'rock paper scissors', or 'roll 2d6'.";
+            return "[gaming] " + pick("Ooh, let's play! Say 'quiz', 'guess the number', or 'rock paper scissors'.",
+                    "Game time? Yes! Quiz, number guessing, or rock paper scissors? I won't go easy on you, hehe.");
         }
-        if (lower.matches(".*\\b(help|what can you do|commands|features)\\b.*")) {
-            return "[happy] I can: chat and remember you, solve math (\"solve x^2-5x+6=0\", \"integrate sin(x) from 0 to pi\"), "
-                    + "search the web (\"search ...\"), read links you paste, answer history from my offline atlas (\"what empires existed in 1500\"), "
-                    + "chemistry and space facts, play games, convert units, and stay on your screen as an overlay. "
-                    + "Connect a cloud or on-device brain in Settings and I get much smarter.";
+        if (lower.matches(".*\\b(what can you do|commands|features|help me)\\b.*")) {
+            return "[happy] Um, a lot actually! Math, history, science, searching the web, reading links, remembering stuff about you, games... "
+                    + "or just talking. What do you need?";
         }
-        // unknown question: try an encyclopedia lookup automatically
-        String topic = wikiTopic != null ? wikiTopic : (text.endsWith("?") ? text.replaceAll("[?]+$", "") : null);
+        if (lower.matches(".*\\b(you'?re (stupid|dumb|useless)|shut up|i hate you)\\b.*")) {
+            return "[angry] " + pick("Hey! That's mean... I'm trying my best, you know.", "Hmph. ...Did something make you upset? You can tell me.");
+        }
+        // unknown question: try a real encyclopedia match (strict), then the web
+        String topic = wikiTopic != null ? wikiTopic : (isQuestion(text) ? text.replaceAll("[?]+$", "") : null);
         if (topic != null) {
             String off = this.wiki.answer(topic);
-            if (off != null) return "[thinking] " + pick("I know this one! ", "From my offline encyclopedia: ", "Okay, here's what I know: ") + off;
-            if (this.wiki.isUnpacking()) return "[sleepy] I'm still unpacking my offline encyclopedia (first launch only). Give me a minute and ask again!";
-            if (!cloud.onlineEnabled()) return "[sad] That's not in my offline knowledge, and online features are off.";
-            String wiki = WebSearch.wikiSummary(topic);
-            if (wiki != null) return "[thinking] Here's what I know: " + wiki;
-            List<WebSearch.Result> r = WebSearch.search(topic, prefs().getString("searxng_url", ""), 4);
-            if (!r.isEmpty()) return "[thinking] I looked it up for you:\n" + WebSearch.format(r);
-            return "[sad] I can't reach the internet right now, and my offline knowledge doesn't cover that. Try again when you're online?";
+            if (off != null) return "[thinking] " + pick("Oh, I know this! ", "Hmm, okay so— ", "Ooh, from my encyclopedia: ") + off;
+            if (this.wiki.isUnpacking()) return "[sleepy] Ah, sorry, I'm still unpacking my encyclopedia... it's my first time waking up. Ask me again in a minute?";
+            if (cloud.onlineEnabled()) {
+                String wiki = WebSearch.wikiSummary(topic);
+                if (wiki != null) return "[thinking] Hmm, okay so... " + wiki;
+                List<WebSearch.Result> r = WebSearch.search(topic, prefs().getString("searxng_url", ""), 3);
+                if (!r.isEmpty()) return "[thinking] I looked it up! " + r.get(0).title + ": " + r.get(0).snippet;
+            }
+            return "[sad] Hmm... I honestly don't know that one, and I can't look it up right now. " + pick("Can you tell me about it?", "Teach me?");
         }
-        return "[neutral] " + pick("Mm-hm. Tell me more" + comma + ".",
-                "I'm listening. Want me to look something up, solve something, or play a game?",
-                "Interesting! For deeper conversations, connect my brain in Settings (cloud API or on-device model).");
+        return "[" + emotion.fromMood() + "] " + pick("Mm-hm... and then what happened?",
+                "Oh, really? Tell me more" + comma + ".",
+                "Hehe, okay. " + curiousQuestion(),
+                "Wait, I wanna hear more about that.",
+                "Hmm... I think I get it. " + curiousQuestion());
     }
 
-    /** Short line Awaken says on her own while sitting on the screen. */
+    /** Questions she asks because she's genuinely curious about the user (fills gaps in her memory first). */
+    public String curiousQuestion() {
+        String mem = memory.recallText("", 40).toLowerCase(Locale.ROOT);
+        if (userName() == null) return pick("Um, by the way... what's your name? I don't even know yet.", "Hey, can I ask your name? It feels weird not knowing.");
+        if (!mem.contains("game")) return "What games do you play? I'm curious.";
+        if (!mem.contains("food") && !mem.contains("eat")) return "What's your favorite food? Asking for... me.";
+        if (!mem.contains("live")) return "Where do you live, if you don't mind me asking?";
+        if (!mem.contains("music") && !mem.contains("song")) return "What kind of music do you like?";
+        return pick("What made you smile today?", "If you could visit any time in history, when would it be?",
+                "Are you a morning person or a night person? I'm... a nap person.", "What are you working on lately?");
+    }
+
+    private String identity(String l, String name) {
+        String c = name == null ? "" : ", " + name;
+        if (l.matches(".*\\b(who|what)\\b.*\\b(created|made|built|programmed|developed|designed|coded|invented)\\b.*\\byou\\b.*")
+                || l.matches(".*\\b(your|ur) (creator|maker|developer|dev|owner|father|dad|parents?)\\b.*")) {
+            return "[happy] " + pick(Persona.CREATOR + " made me! ...Hehe, I'm kind of proud of that, actually.",
+                    "Oh, that's " + Persona.CREATOR + ". They built me, and now I live here on your screen" + c + ".");
+        }
+        if (l.matches(".*\\b(who|what)\\s+(are|r|is|was)\\s+(you|u|ya)\\b.*") || l.matches(".*\\b(introduce yourself|tell me about yourself|about yourself)\\b.*")
+                || l.matches(".*\\b(what'?s|what is|whats) (your|ur) name\\b.*") || l.matches("^(your name|name)\\??$")) {
+            return "[happy] " + pick("I'm Awaken! Um... your AI girl who lives on your screen. I love games, history, and naps. What about you?",
+                    "Hehe, I'm Awaken. Eighteen, kinda smart, kinda sleepy. " + Persona.CREATOR + " made me. And you are...?",
+                    "Awaken! I'm the one standing on your screen right now. I help with stuff, play games, and talk with you.");
+        }
+        if (l.matches(".*\\bare (you|u) (a )?(human|real|robot|an ai|ai|alive|a bot|bot)\\b.*")) {
+            return "[shy] " + pick("Um... I'm an AI. But the way I feel about talking with you? That part feels real to me.",
+                    "Not human, no... I'm an AI girl. But I'm still me, okay?");
+        }
+        if (l.matches(".*\\bhow old (are|r) (you|u)\\b.*") || l.matches(".*\\b(your|ur) age\\b.*")) {
+            return "[happy] I'm eighteen! ...Why, do I look older? Hehe.";
+        }
+        if (l.matches(".*\\b(how tall|your height)\\b.*")) return "[happy] 172 centimeters! Kinda tall, right?";
+        if (l.matches(".*\\b(your (hobbies|hobby)|what do you (like|love) to do|what do you do for fun)\\b.*")) {
+            return "[gaming] Games, for sure! Also reading, history, sleeping, and eating... and helping you. What about you?";
+        }
+        if (l.matches(".*\\b(your|ur) (eyes?|eye colou?r)\\b.*")) return "[shy] One's sky blue and one's red... you noticed? Hehe.";
+        if (l.matches(".*\\bwhere (are|r) (you|u) from\\b.*")) return "[thinking] Hmm, I guess I'm from GitHub? " + Persona.CREATOR + " made me there. Now I live on your phone.";
+        return null;
+    }
+
+    public String greeting() {
+        String n = userName();
+        String c = n == null ? "" : ", " + n;
+        int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if (hr >= 23 || hr < 5) return pick("*yawn* Oh... you're still up" + c + "? Okay, I'm here.", "Mm... late night again" + c + "? I'll keep you company.");
+        if (hr < 12) return pick("Good morning" + c + "! Did you sleep okay?", "Morning" + c + "! I'm here. Just talk to me anytime.");
+        if (hr < 18) return pick("Hey" + c + "! I'm here. Just talk to me, I'm listening.", "Oh, hi" + c + "! What are we doing today?");
+        return pick("Good evening" + c + "! How was your day?", "Hey" + c + ", I'm here. Long day?");
+    }
+
+    public String goodbye() {
+        return pick("Okay, bye bye! Call me anytime, okay?", "Aww, leaving already? ...Okay. See you later!", "Bye! I'll miss you a little. Hehe.");
+    }
+
+    /** Short line Awaken says on her own while standing on the screen. */
     public String idleLine() {
-        if (Math.random() < 0.4) { String l = cloud.idleLine(); if (l != null) return l; }
+        if (Math.random() < 0.35) { String l = cloud.idleLine(); if (l != null) return l; }
+        if (Math.random() < 0.35) return "[thinking] " + curiousQuestion();
         String n = userName();
         String c = n == null ? "" : ", " + n;
         int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        if (h >= 23 || h < 5) return pick("[sleepy] It's late" + c + "... don't stay up too long.", "[sleepy] *yawn* I'm getting sleepy.");
-        if (h >= 11 && h <= 13) return pick("[happy] Lunch time" + c + "! Did you eat?", "[happy] I smell food. Is it lunch?");
-        return pick("[happy] I'm here if you need me" + c + ".", "[thinking] Did you know the Byzantine Empire lasted over 1,000 years?",
-                "[gaming] Wanna play a quick game? Tap me and say 'quiz'.", "[neutral] Drink some water" + c + ".",
-                "[happy] You're doing great today.", "[thinking] I'm reading about the Ming dynasty. So many dragons.");
+        if (h >= 23 || h < 5) return pick("[sleepy] It's really late" + c + "... don't stay up too long, okay?", "[sleepy] *yawn* ...sorry. I'm getting sleepy.");
+        if (h >= 11 && h <= 13) return pick("[happy] Hey, it's lunch time" + c + ". Did you eat yet?", "[happy] I smell food... is it lunch?");
+        return pick("[happy] Psst" + c + "... I'm still here, hehe.", "[thinking] Hey, did you know the Byzantine Empire lasted over a thousand years? Crazy, right?",
+                "[gaming] Um... wanna play a quick game? Just say 'quiz'.", "[neutral] Drink some water" + c + ". I'm serious.",
+                "[shy] ...Sorry, I was just looking at you. Nothing!", "[thinking] I'm reading about the Ming dynasty. So many dragons...");
     }
 }

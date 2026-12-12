@@ -120,10 +120,33 @@ public class Encyclopedia {
         return out;
     }
 
+    /**
+     * Short spoken-style answer, only when an article title really matches the question
+     * (prevents random articles for chit-chat like "who created you").
+     */
     public String answer(String query) {
-        List<Article> r = search(query, 1);
-        if (r.isEmpty()) return null;
-        return r.get(0).body + "\n(Offline encyclopedia: " + r.get(0).title + ")";
+        String fq = ftsQuery(query);
+        if (fq.isEmpty()) return null;
+        List<Article> r = search(query, 3);
+        String[] words = fq.split(" ");
+        for (Article a : r) {
+            String t = a.title.toLowerCase(Locale.ROOT);
+            int hit = 0;
+            for (String w : words) if (t.contains(w)) hit++;
+            if (hit * 2 >= words.length && hit > 0) return firstSentences(a.body, 3) + "\n(Offline encyclopedia: " + a.title + ")";
+        }
+        return null;
+    }
+
+    static String firstSentences(String body, int n) {
+        String b = body.replaceAll("\\s+", " ").trim();
+        int idx = 0;
+        for (int i = 0; i < n; i++) {
+            int dot = b.indexOf(". ", idx);
+            if (dot < 0) return b.length() > 600 ? b.substring(0, 600) + "…" : b;
+            idx = dot + 2;
+        }
+        return b.substring(0, idx).trim();
     }
 
     public String context(String query, int k) {
