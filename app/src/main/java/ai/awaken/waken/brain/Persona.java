@@ -35,6 +35,8 @@ public final class Persona {
     public static final String CREATOR = "JebetrexxMC";
 
     /** System prompt used for cloud and on-device language models. Written so she talks like a real girl, out loud. */
+    public static String region = "";
+
     public static String systemPrompt(String userName, String moodLine, String memories, String toolContext) {
         StringBuilder sb = new StringBuilder();
         sb.append("You are Awaken, an 18-year-old girl who lives on the user's phone as a VTuber standing at the bottom of their screen. ")
@@ -61,6 +63,7 @@ public final class Persona {
             sb.append("You don't know the user's name yet; you're curious about it.\n");
         }
         sb.append("Current local time: ").append(timeOfDay()).append(".\n");
+        sb.append(ai.awaken.waken.tools.CalendarTool.contextLine(region)).append("\n");
         if (moodLine != null) sb.append("Your current mood: ").append(moodLine).append("\n");
         if (memories != null && !memories.isEmpty()) {
             sb.append("\nTHINGS YOU REMEMBER ABOUT THE USER:\n").append(memories).append("\n");

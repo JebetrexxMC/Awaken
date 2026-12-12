@@ -10,6 +10,8 @@ android {
         targetSdk 34
         versionCode Integer.parseInt(System.getenv('WAKEN_VERSION_CODE') ?: '1')
         versionName System.getenv('WAKEN_VERSION_NAME') ?: '1.0.0'
+        // phones (arm64 / armv7) + x86_64 emulators; the neural voice ships native code for each
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
     }
 
     def ks = file(System.getenv('WAKEN_KEYSTORE') ?: "${rootDir}/keystore/waken-release.jks")
@@ -35,7 +37,7 @@ android {
     }
 
     // Keep the offline atlas + art uncompressed so they can be streamed directly.
-    androidResources { noCompress += ['geojson', 'svg', 'png', 'json', 'gz', 'part0', 'part1', 'part2'] }
+    androidResources { noCompress += ['geojson', 'svg', 'png', 'json', 'gz', 'part0', 'part1', 'part2', 'onnx', 'bin'] }
 
     packagingOptions { jniLibs { useLegacyPackaging true } }
 }
@@ -43,4 +45,7 @@ android {
 dependencies {
     // On-device LLM brain (Qwen2.5 .task models downloaded inside the app)
     implementation 'com.google.mediapipe:tasks-genai:0.10.24'
+    // Awaken's built-in neural voice: Kokoro-82M via sherpa-onnx (fetched by scripts/fetch_voice.sh)
+    implementation files('libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
 }

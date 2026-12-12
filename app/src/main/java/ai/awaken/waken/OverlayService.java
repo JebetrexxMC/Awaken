@@ -157,23 +157,35 @@ public class OverlayService extends Service {
         } else startForeground(7, n);
     }
 
+    private float maxRefreshRate() {
+        try {
+            android.view.Display d = ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplay(android.view.Display.DEFAULT_DISPLAY);
+            float best = d.getRefreshRate();
+            for (android.view.Display.Mode m : d.getSupportedModes()) best = Math.max(best, m.getRefreshRate());
+            return "30".equals(prefs().getString("anim_fps", "0")) ? 0f : best;
+        } catch (Exception e) { return 0f; }
+    }
+
     private void createOverlay() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int pct = Math.max(25, Math.min(85, prefs().getInt("overlay_height_pct", 52)));
         figH = Math.max(dp(220), dm.heightPixels * pct / 100);
-        figW = figH * 1024 / 1536;
+        figW = figH * AvatarView.SRC_W / AvatarView.SRC_H;
 
         // ---- her body: the only touchable window (drag to move) ----
         avatar = new AvatarView(this);
         avatar.setFigureHeight(figH);
         avatar.setExpression(startExpression());
+        avatar.setLevelSource(() -> voice != null ? voice.mouthLevel() : -1f);
+        avatar.setMaxFps(Integer.parseInt(prefs().getString("anim_fps", "0")));
         lp = new WindowManager.LayoutParams(figW, figH,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.BOTTOM | Gravity.START;
+        lp.preferredRefreshRate = maxRefreshRate(); // run her animation at the screen's top rate (60/90/120 Hz)
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         lp.x = clampX(prefs().getInt("overlay_px", dm.widthPixels - figW + figW / 8));
         lp.y = prefs().getBoolean("stand_on_edge", true) ? edgeY() : prefs().getInt("overlay_py", 0);
@@ -301,15 +313,19 @@ public class OverlayService extends Service {
     private void attachDrag() {
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         avatar.setOnTouchListener(new View.OnTouchListener() {
-            float sx, sy; int ox, oy; boolean moved; String before;
+            float sx, sy, lx, ly; long lt; int ox, oy; boolean moved; String before;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         sx = e.getRawX(); sy = e.getRawY(); ox = lp.x; oy = lp.y; moved = false;
+                        lx = sx; ly = sy; lt = e.getEventTime();
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
                         if (!moved && Math.hypot(dx, dy) > slop) { moved = true; before = avatar.expression(); avatar.setExpression("surprised"); }
+                        long dtm = Math.max(1, e.getEventTime() - lt);
+                        avatar.onDragVelocity((e.getRawX() - lx) * 1000f / dtm, (e.getRawY() - ly) * 1000f / dtm);
+                        lx = e.getRawX(); ly = e.getRawY(); lt = e.getEventTime();
                         if (moved) {
                             lp.x = clampX(ox + (int) dx);
                             lp.y = Math.max(edgeY(), oy - (int) dy); // gravity is BOTTOM, so y grows upward
@@ -556,6 +572,7 @@ public class OverlayService extends Service {
         if (bubble == null) return;
         h.removeCallbacks(hideBubble);
         bubble.setText(text);
+        bubble.setTypeface(text.contains(" Su  Mo  Tu") || text.startsWith("Times table") ? android.graphics.Typeface.MONOSPACE : android.graphics.Typeface.DEFAULT);
         if (hidden) return;
         bubble.setVisibility(View.VISIBLE);
         bubble.setAlpha(0f);

@@ -39,6 +39,8 @@ public class Voice {
     private final ExecutorService net = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaPlayer mp;
+    private volatile float[] env;           // loudness envelope of the neural voice, 100 values per second
+    private float envAt = 0f;
     private int generation = 0;
     private final Runnable wordTick = new Runnable() {
         @Override public void run() {
@@ -56,6 +58,7 @@ public class Voice {
     private Voice(Context ctx) {
         app = ctx;
         prefs = ctx.getSharedPreferences("awaken_settings", Context.MODE_PRIVATE);
+        if (prefs.getString("voice_engine", "builtin").equals("builtin")) NeuralVoice.get(ctx).warmUp();
         tts = new TextToSpeech(ctx, status -> {
             ready = status == TextToSpeech.SUCCESS;
             if (ready) {
@@ -96,9 +99,28 @@ public class Voice {
     /** Speaks the text. Returns false (and speaks nothing) when voice is off or TTS isn't ready. */
     public boolean speak(String text) {
         if (!prefs.getBoolean("voice_on", true)) return false;
+        if (text.contains(" Su  Mo  Tu")) text = "Here's the calendar for " + text.split("\n")[0] + ".";
         String server = prefs.getString("companion_url", "").trim();
-        String engine = prefs.getString("voice_engine", "android");
-        if (!server.isEmpty() && !engine.equals("android")) {
+        String engine = prefs.getString("voice_engine", "builtin");
+        if (engine.equals("builtin")) {
+            NeuralVoice nv = NeuralVoice.get(app);
+            if (nv.isReady()) {
+                String clean = cleanForSpeech(text);
+                if (clean.isEmpty()) return false;
+                generation++;
+                stopPlayer();
+                if (tts != null) tts.stop();
+                if (listener != null) listener.onSpeaking(true);
+                nv.speak(clean, prefs.getString("neural_voice", "heart"), prefs.getFloat("neural_speed", 1.0f), tonePitch(),
+                        new NeuralVoice.Callback() {
+                            @Override public void onStart() {}
+                            @Override public void onDone() { main.post(() -> { if (listener != null) listener.onSpeaking(false); }); }
+                        });
+                return true;
+            }
+            nv.warmUp(); // still loading (first seconds after launch): use the phone voice meanwhile
+        }
+        if (!server.isEmpty() && !engine.equals("android") && !engine.equals("builtin")) {
             String clean = cleanForSpeech(text);
             if (clean.isEmpty()) return false;
             speakNeural(server, engine, clean);
@@ -119,10 +141,22 @@ public class Voice {
         return true;
     }
 
+    private float tonePitch() {
+        switch (prefs.getString("voice_tone", "light")) {
+            case "natural": return 1.0f;
+            case "anime": return 1.09f;
+            case "cute": return 1.14f;
+            default: return 1.045f;
+        }
+    }
+
     private static String cleanForSpeech(String text) {
+        if (text.contains(" Su  Mo  Tu")) text = "Here's the calendar for " + text.split("\n")[0] + ".";
         String c = text.replaceAll("```[\\s\\S]*?```", " I put the code on screen. ")
                 .replaceAll("https?://\\S+", "")
                 .replaceAll("\\*[^*]{1,40}\\*", "")
+                .replaceAll("\\[[a-zA-Z_ ]{2,20}\\]", "")
+                .replaceAll("\\(Offline encyclopedia:[^)]*\\)", "")
                 .replaceAll("[#*_`>|•]", "")
                 .trim();
         return c.length() > 600 ? c.substring(0, 600) : c;
@@ -164,6 +198,7 @@ public class Voice {
             mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            env = envelope(f);
             mp.setDataSource(f.getAbsolutePath());
             mp.setOnCompletionListener(m -> { stopPlayer(); if (listener != null) listener.onSpeaking(false); });
             mp.setOnErrorListener((m, w, x) -> { stopPlayer(); if (listener != null) listener.onSpeaking(false); return true; });
@@ -176,7 +211,72 @@ public class Voice {
         }
     }
 
+    /**
+     * Mouth openness 0..1 from her real voice (neural WAV) at the current playback position,
+     * or -1 when unknown (phone voice): the avatar then uses its word-timed syllable model.
+     */
+    public float mouthLevel() {
+        float nl = NeuralVoice.get(app).level();
+        if (nl >= 0f) return nl;
+        MediaPlayer m = mp;
+        float[] e = env;
+        if (m == null || e == null) return -1f;
+        try {
+            int i = (int) (m.getCurrentPosition() / 10L) + 3; // ~30 ms lead so the lips aren't late
+            if (i < 0 || i >= e.length) return 0f;
+            return e[i];
+        } catch (Exception ex) { return -1f; }
+    }
+
+    /** RMS envelope (10 ms windows) of a 16-bit PCM WAV, normalised to 0..1 with a noise gate. */
+    static float[] envelope(File f) {
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+            byte[] hdr = new byte[12];
+            r.readFully(hdr);
+            if (hdr[0] != 'R' || hdr[1] != 'I' || hdr[8] != 'W') return null;
+            int ch = 1, rate = 24000, bits = 16;
+            long dataPos = -1, dataLen = 0;
+            while (r.getFilePointer() + 8 <= r.length()) {
+                byte[] id = new byte[4]; r.readFully(id);
+                long len = Integer.reverseBytes(r.readInt()) & 0xFFFFFFFFL;
+                String sid = new String(id, "US-ASCII");
+                if (sid.equals("fmt ")) {
+                    byte[] fm = new byte[(int) len]; r.readFully(fm);
+                    java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(fm).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                    int fmt = bb.getShort(0) & 0xFFFF; ch = bb.getShort(2); rate = bb.getInt(4); bits = bb.getShort(14);
+                    if (fmt != 1 && fmt != 0xFFFE) return null;
+                } else if (sid.equals("data")) { dataPos = r.getFilePointer(); dataLen = Math.min(len, r.length() - dataPos); break; }
+                else r.seek(r.getFilePointer() + len + (len & 1));
+            }
+            if (dataPos < 0 || bits != 16 || ch < 1) return null;
+            byte[] pcm = new byte[(int) Math.min(dataLen, 60L * rate * ch * 2)];
+            r.seek(dataPos); r.readFully(pcm);
+            int frame = ch * 2, win = Math.max(1, rate / 100);
+            int n = pcm.length / frame / win;
+            float[] e = new float[n];
+            float[] sorted = new float[n];
+            for (int i = 0; i < n; i++) {
+                double sum = 0;
+                for (int k = 0; k < win; k++) {
+                    int o = (i * win + k) * frame;
+                    short v = (short) ((pcm[o] & 0xFF) | (pcm[o + 1] << 8));
+                    sum += (double) v * v;
+                }
+                e[i] = (float) Math.sqrt(sum / win);
+                sorted[i] = e[i];
+            }
+            java.util.Arrays.sort(sorted);
+            float hi = n > 0 ? Math.max(500f, sorted[(int) (n * 0.95f)]) : 1f, gate = hi * 0.08f;
+            for (int i = 0; i < n; i++) {
+                float x = Math.max(0f, (e[i] - gate) / (hi - gate));
+                e[i] = (float) Math.min(1.0, Math.pow(x, 0.7)); // perceptual curve: small sounds still move the lips
+            }
+            return e;
+        } catch (Exception ex) { return null; }
+    }
+
     private void stopPlayer() {
+        env = null;
         main.removeCallbacks(wordTick);
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
     }
@@ -189,6 +289,7 @@ public class Voice {
 
     public void stop() {
         generation++;
+        NeuralVoice.get(app).stop();
         stopPlayer();
         if (tts != null) tts.stop();
     }

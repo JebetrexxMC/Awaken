@@ -9,3 +9,5 @@ captures/
 /dist/*.apk
 keystore/
 references/src/
+app/libs/*.aar
+app/src/main/assets/tts/

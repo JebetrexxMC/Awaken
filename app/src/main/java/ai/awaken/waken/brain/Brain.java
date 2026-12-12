@@ -154,10 +154,9 @@ public class Brain {
             String k = knowledge.tryAnswer(text);
             if (k != null) { tool.append("Knowledge pack: ").append(k).append('\n'); direct = k; }
         }
-        if (lower.matches(".*\\b(what time is it|what's the time|current time|what(?:'s| is) the date|what day is (it|today)|today's date)\\b.*")) {
-            String now = new SimpleDateFormat("EEEE, MMMM d, yyyy 'at' h:mm a", Locale.US).format(new Date());
-            tool.append("Clock: ").append(now).append('\n');
-            direct = "It's " + now + ".";
+        if (direct == null) {
+            String cal = ai.awaken.waken.tools.CalendarTool.tryAnswer(text, prefs().getString("region", ""));
+            if (cal != null) { tool.append("Calendar/clock: ").append(cal).append('\n'); direct = cal; }
         }
         if (direct == null) {
             String f = cloud.tryAnswer(lower);
@@ -212,6 +211,7 @@ public class Brain {
                 if (w != null) tool.append("Encyclopedia: ").append(w).append('\n');
             }
         }
+        Persona.region = prefs().getString("region", "");
         String sys = Persona.systemPrompt(name, emotion.moodLine(), memText, tool.toString());
         if (wantCloud) {
             try {

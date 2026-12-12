@@ -32,7 +32,7 @@ import ai.awaken.waken.brain.ModelDownloader;
 
 public class SettingsActivity extends Activity {
     private LinearLayout col;
-    private EditText base, key, model, searx, userName, ghToken, chatKey, repo, companion;
+    private EditText base, key, model, searx, userName, ghToken, chatKey, repo, companion, region;
     private SharedPreferences p;
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
@@ -153,10 +153,17 @@ public class SettingsActivity extends Activity {
         note("Uses DuckDuckGo and Wikipedia with no key. Optionally point to your own SearXNG instance (see server/ in the GitHub repo).");
         searx = field("SearXNG URL (optional), e.g. http://192.168.1.100:8888", p.getString("searxng_url", ""), false);
 
+        section("Date, time & calendar");
+        note("She uses your phone's time zone and country for today's date, holidays and the calendar. "
+                + "Ask: \"what's the date today\", \"what time is it in Tokyo\", \"how many days until Christmas\", \"show me the calendar\".");
+        region = field("Your country or city (optional), e.g. Philippines or Cagayan de Oro", p.getString("region", ""), false);
+
         section("Voice & overlay");
         note("Hands-free: she listens all the time while she's on screen and answers out loud. Just talk. "
                 + "Mute the mic or stop her from the notification. Drag her to move her.");
         check("Hands-free voice chat (always listening)", "hands_free", true);
+        choice("Animation smoothness", "anim_fps", new String[]{"0", "60", "30"},
+                new String[]{"Max: follows your screen (60 / 90 / 120 fps)", "60 fps", "30 fps (battery saver)"}, "0");
         check("Let me interrupt her: when I talk while she's speaking, she stops and listens", "barge_in", true);
         check("Only answer when I say \"Awaken\" (for noisy places)", "wake_word", false);
         check("Hide the mic beep (mutes media for a moment when nothing is playing)", "silence_beep", true);
@@ -177,12 +184,25 @@ public class SettingsActivity extends Activity {
         check("Desktop YouTube in the floating window (full desktop site)", "yt_desktop", false);
         check("Play on my PC instead (needs the companion server below)", "play_on_pc", false);
 
-        section("Human voice (companion server)");
-        note("For a real human-sounding voice, run server/companion from the GitHub repo on your PC (F5-TTS, Sesame CSM or kokoro) "
-                + "and put its address here. If the server is off she uses the phone voice.");
+        section("Her voice");
+        note("Awaken's own voice is a neural voice built into the app (works offline). It sounds like a real girl talking, "
+                + "with natural pauses and pace. It takes a few seconds to load the first time she launches.");
+        choice("Voice", "neural_voice", ai.awaken.waken.voice.NeuralVoice.VOICE_KEYS, ai.awaken.waken.voice.NeuralVoice.VOICE_LABELS, "heart");
+        choice("Tone", "voice_tone", new String[]{"natural", "light", "anime", "cute"},
+                new String[]{"Natural", "Light anime (default)", "Anime", "Extra cute"}, "light");
+        Button test = new Button(this);
+        test.setText("Test her voice");
+        test.setOnClickListener(v -> ai.awaken.waken.voice.Voice.get(this).speak(
+                "Hi, it's me, Awaken. Um, does my voice sound okay? Hehe, I practiced a little."));
+        col.addView(test);
+
+        section("Human voice (companion server, optional)");
+        note("Optional: run server/companion from the GitHub repo on your PC (F5-TTS, Sesame CSM or kokoro) "
+                + "and put its address here. If the server is off she uses her built-in voice.");
         companion = field("Companion server URL, e.g. http://192.168.1.100:8765", p.getString("companion_url", ""), false);
-        choice("Voice engine", "voice_engine", new String[]{"android", "f5", "csm", "kokoro"},
-                new String[]{"Phone voice (offline)", "F5-TTS (cloned voice)", "Sesame CSM (conversational)", "Kokoro (fast)"}, "android");
+        choice("Voice engine", "voice_engine", new String[]{"builtin", "android", "f5", "csm", "kokoro"},
+                new String[]{"Awaken's own voice (built in, offline, recommended)", "Phone voice (robotic, offline)",
+                        "F5-TTS on companion (cloned voice)", "Sesame CSM on companion (conversational)", "Kokoro on companion"}, "builtin");
 
         section("Skills (extensions)");
         TextView skillList = note("Loading skills…");
@@ -267,6 +287,7 @@ public class SettingsActivity extends Activity {
                 .putString("gh_token", ghToken.getText().toString().trim())
                 .putString("chat_key", chatKey.getText().toString().trim())
                 .putString("companion_url", companion.getText().toString().trim())
+                .putString("region", region.getText().toString().trim())
                 .apply();
     }
 

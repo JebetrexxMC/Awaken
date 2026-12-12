@@ -22,6 +22,10 @@ public final class MathEngine {
     public static String tryAnswer(String input) {
         String t = input.trim().toLowerCase(Locale.ROOT).replace("×", "*").replace("÷", "/").replace("−", "-");
         t = t.replaceAll("[?]+$", "").trim();
+        String table = timesTable(t);
+        if (table != null) return table;
+        String spoken = spokenMath(t);
+        if (spoken != null) return spoken;
         try {
             Matcher m;
             if ((m = Pattern.compile("^(?:solve|find x(?: in| for)?|root(?:s)? of)\\s*:?\\s*(.+)$").matcher(t)).find()) {
@@ -69,6 +73,82 @@ public final class MathEngine {
             return null;
         }
         return null;
+    }
+
+    // ---------- multiplication & spoken math ----------
+    private static final String[] ONES = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
+    private static final String[] TENS = {"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"};
+
+    /** "two hundred and fifty six" -> "256" inside a sentence. */
+    public static String wordsToDigits(String t) {
+        String[] w = t.replace("-", " ").split("\\s+");
+        StringBuilder out = new StringBuilder();
+        long total = 0, cur = 0; boolean inNum = false;
+        for (String x : w) {
+            int v = -1;
+            for (int i = 0; i < ONES.length; i++) if (ONES[i].equals(x)) v = i;
+            for (int i = 2; i < TENS.length; i++) if (TENS[i].equals(x)) v = i * 10;
+            if (v >= 0) { cur += v; inNum = true; continue; }
+            if (inNum && x.equals("hundred")) { cur *= 100; continue; }
+            if (inNum && (x.equals("thousand") || x.equals("million") || x.equals("billion"))) {
+                long mul = x.equals("thousand") ? 1000L : x.equals("million") ? 1_000_000L : 1_000_000_000L;
+                total += cur * mul; cur = 0; continue;
+            }
+            if (inNum && x.equals("and")) continue;
+            if (inNum) { out.append(total + cur).append(' '); total = 0; cur = 0; inNum = false; }
+            out.append(x).append(' ');
+        }
+        if (inNum) out.append(total + cur);
+        return out.toString().trim();
+    }
+
+    /** "multiplication table of 7", "7 times table", "times table for 12 up to 20". */
+    static String timesTable(String t) {
+        Matcher m = Pattern.compile("(?:multiplication|times) table (?:of|for) (\\w+)(?: (?:up )?to (\\w+))?|(\\w+) times table(?: (?:up )?to (\\w+))?").matcher(wordsToDigits(t));
+        if (!m.find()) return null;
+        String ns = m.group(1) != null ? m.group(1) : m.group(3);
+        String up = m.group(2) != null ? m.group(2) : m.group(4);
+        if (ns == null || !ns.matches("\\d+")) return null;
+        long n = Long.parseLong(ns);
+        int to = up != null && up.matches("\\d+") ? Math.min(30, Integer.parseInt(up)) : 12;
+        StringBuilder b = new StringBuilder("Times table of " + n + ":\n");
+        for (int i = 1; i <= to; i++) b.append(n).append(" × ").append(i).append(" = ").append(n * i).append(i < to ? "\n" : "");
+        return b.toString();
+    }
+
+    /** Natural spoken arithmetic: "what's twelve times seven", "multiply 23 by 4", "7 x 8", "100 divided by 8". */
+    static String spokenMath(String t) {
+        String s = wordsToDigits(t)
+                .replaceFirst("^(?:hey |um |uh |so |okay |ok )*(?:awaken[, ]+)?", "")
+                .replaceFirst("^(?:can you |could you |please |pls )*(?:tell me )?(?:what(?:'s| is)|whats|calculate|compute|how much is|solve)\\s+", "")
+                .replaceAll("[?.!]+$", "").trim();
+        Matcher m = Pattern.compile("^multiply (-?[\\d.]+) (?:by|and|with|times) (-?[\\d.]+)$").matcher(s);
+        if (m.find()) return mulLine(m.group(1), m.group(2));
+        m = Pattern.compile("^(?:the )?product of (-?[\\d.]+) and (-?[\\d.]+)$").matcher(s);
+        if (m.find()) return mulLine(m.group(1), m.group(2));
+        m = Pattern.compile("^(-?[\\d.]+)\\s*(?:times|multiplied by|x|\\*)\\s*(-?[\\d.]+)$").matcher(s);
+        if (m.find()) return mulLine(m.group(1), m.group(2));
+        if (!s.matches(".*\\d.*")) return null;
+        String e = s.replaceAll("\\bsquare root of (\\d+(?:\\.\\d+)?)", "sqrt($1)")
+                .replaceAll("\\bcube root of (\\d+(?:\\.\\d+)?)", "cbrt($1)")
+                .replaceAll("(\\d)\\s+squared\\b", "$1^2").replaceAll("(\\d)\\s+cubed\\b", "$1^3")
+                .replaceAll("\\bto the power of\\b|\\bto the\\b|\\braised to\\b", "^")
+                .replaceAll("\\bmultiplied by\\b|\\btimes\\b", "*")
+                .replaceAll("(\\d)\\s*x\\s*(\\d)", "$1*$2")
+                .replaceAll("\\bdivided by\\b|\\bover\\b", "/")
+                .replaceAll("\\bplus\\b|\\badd\\b", "+").replaceAll("\\bminus\\b|\\bsubtract\\b", "-")
+                .replaceAll("\\bmod(?:ulo)?\\b", "%").trim();
+        if (e.equals(s) || e.matches(".*[a-z]{3,}.*") && !e.matches(".*(sqrt|cbrt).*")) return null;
+        try {
+            if (!looksLikeExpression(e)) return null;
+            return e + " = " + fmt(eval(e, 0));
+        } catch (RuntimeException ex) { return null; }
+    }
+
+    private static String mulLine(String a, String b) {
+        double x = Double.parseDouble(a), y = Double.parseDouble(b);
+        return fmt(x) + " times " + fmt(y) + " is " + fmt(x * y) + ".";
     }
 
     static boolean looksLikeExpression(String e) {

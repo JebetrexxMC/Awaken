@@ -30,3 +30,11 @@ Awaken doesn't copy all 26 repos wholesale (that would be many GB and mostly des
 | [awesome-ai-vtubers](https://github.com/JebetrexxMC/awesome-ai-vtubers) | proj-airi/awesome-ai-vtubers | Reference list of AI VTubers → design inspiration |
 | [SentiCore](https://github.com/JebetrexxMC/SentiCore) | chuchuyei/SentiCore | Multi-dimensional emotion engine → EmotionEngine (valence/arousal/affection) |
 | [OpenHer](https://github.com/JebetrexxMC/OpenHer) | kellyvv/OpenHer | Persona engine where personality emerges → Persona + mood drift + idle chatter |
+
+
+## Tools and assistants added in v1.4
+- [Python-ai-assistant](https://github.com/JebetrexxMC/Python-ai-assistant): skill/intent routing idea. Awaken checks spoken requests against local tools first (media, math, calendar, memory) and only then asks the LLM.
+- [calculator-ai-assistant](https://github.com/JebetrexxMC/calculator-ai-assistant): calculator-as-a-tool. Implemented natively in `tools/MathEngine.java` (number words, multiplication, times tables).
+- [ai-assistant](https://github.com/JebetrexxMC/ai-assistant): date/calendar tool-calling. Implemented natively in `tools/CalendarTool.java`; today's date is also injected into the system prompt.
+- [forge](https://github.com/JebetrexxMC/forge): reliable tool-calling loops for small local models. Useful if the owner runs a local model behind the companion server.
+- [composio](https://github.com/JebetrexxMC/composio): optional toolkits (Gmail, Google Calendar, and others) the owner can connect on their own companion server with their own Composio key. Not bundled in the APK, and no chats are sent to Composio by default.

@@ -1,80 +1,76 @@
 {
  "size": [
-  1024,
-  1536
+  1086,
+  1448
  ],
  "patches": {
-  "neutral_talk": [
-   460,
-   365
-  ],
   "neutral_blink": [
-   365,
-   245
+   395,
+   325
   ],
-  "happy_talk": [
-   460,
-   365
+  "neutral_talk": [
+   490,
+   440
   ],
   "happy_blink": [
-   365,
-   245
+   395,
+   325
   ],
-  "sad_talk": [
-   460,
-   365
+  "happy_talk": [
+   490,
+   440
   ],
   "sad_blink": [
-   365,
-   245
+   395,
+   325
   ],
-  "surprised_talk": [
-   460,
-   365
+  "sad_talk": [
+   490,
+   440
   ],
   "surprised_blink": [
-   365,
-   245
+   395,
+   325
   ],
-  "thinking_talk": [
-   460,
-   365
+  "surprised_talk": [
+   490,
+   440
   ],
   "thinking_blink": [
-   365,
-   245
+   395,
+   325
+  ],
+  "thinking_talk": [
+   490,
+   440
   ],
   "sleepy_talk": [
-   460,
-   365
-  ],
-  "sleepy_blink": [
-   365,
-   245
-  ],
-  "angry_talk": [
-   460,
-   365
+   490,
+   440
   ],
   "angry_blink": [
-   365,
-   245
+   395,
+   325
   ],
-  "gaming_talk": [
-   460,
-   365
+  "angry_talk": [
+   490,
+   440
   ],
   "gaming_blink": [
-   365,
-   245
+   395,
+   325
   ],
-  "shy_talk": [
-   460,
-   365
+  "gaming_talk": [
+   490,
+   440
   ],
   "shy_blink": [
-   365,
-   245
+   395,
+   325
+  ],
+  "shy_talk": [
+   490,
+   440
   ]
  }
 }
