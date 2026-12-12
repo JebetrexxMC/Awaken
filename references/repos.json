@@ -1,0 +1,210 @@
+[
+ {
+  "name": "riko_project",
+  "url": "https://github.com/JebetrexxMC/riko_project",
+  "branch": "main",
+  "commit": "3ac7a9253e5da2fc525d98c3ca942c8042b95410",
+  "upstream": "rayenfeng/riko_project",
+  "used_for": "Persona config + voice-chat loop design \u2192 character/awaken_riko_config.yaml, Persona.java, Voice.java"
+ },
+ {
+  "name": "airi",
+  "url": "https://github.com/JebetrexxMC/airi",
+  "branch": "main",
+  "commit": "0093971b881db638b474209951a155c530d162e6",
+  "upstream": "moeru-ai/airi",
+  "used_for": "Companion 'soul container', always-on overlay idea, character card \u2192 OverlayService, character/awaken.card.json"
+ },
+ {
+  "name": "DeepTimeKB",
+  "url": "https://github.com/JebetrexxMC/DeepTimeKB",
+  "branch": "master",
+  "commit": "e0fd2c9441f9ffa31b1bce58ebb112acfccd9fcb",
+  "upstream": "xgmachina/DeepTimeKB",
+  "used_for": "Geologic time scale \u2192 assets/knowledge/geologic_time.json (deep-time answers)"
+ },
+ {
+  "name": "cognee",
+  "url": "https://github.com/JebetrexxMC/cognee",
+  "branch": "main",
+  "commit": "21d8e0fc61713c499afe37b37310a8527a9de000",
+  "upstream": "topoteretes/cognee",
+  "used_for": "Memory graph idea \u2192 MemoryStore facts; optional cognee memory in server/companion"
+ },
+ {
+  "name": "supermemory",
+  "url": "https://github.com/JebetrexxMC/supermemory",
+  "branch": "main",
+  "commit": "f70c9e5932ebe1a5c8acdb5b15dff8ffbac266a2",
+  "upstream": "supermemoryai/supermemory",
+  "used_for": "Fast fact recall + 'remember/forget' commands \u2192 MemoryStore"
+ },
+ {
+  "name": "honcho",
+  "url": "https://github.com/JebetrexxMC/honcho",
+  "branch": "main",
+  "commit": "0be37c2f0b4c4b1b9ee331914259e1ef90ef11c4",
+  "upstream": "plastic-labs/honcho",
+  "used_for": "User modelling (who the user is) \u2192 facts injected into every prompt"
+ },
+ {
+  "name": "agent-memory",
+  "url": "https://github.com/JebetrexxMC/agent-memory",
+  "branch": "main",
+  "commit": "98d2e43f0e195d7a2d39a3abc50ba85d0621776a",
+  "upstream": "neo4j-labs/agent-memory",
+  "used_for": "Entity/relationship memory \u2192 fact extraction regexes in MemoryStore"
+ },
+ {
+  "name": "awesome-llm-knowledge-bases",
+  "url": "https://github.com/JebetrexxMC/awesome-llm-knowledge-bases",
+  "branch": "main",
+  "commit": "ce643e1abedb3ce2f06e437fb9765da511c03638",
+  "upstream": "SingggggYee/awesome-llm-knowledge-bases",
+  "used_for": "Knowledge-base design \u2192 offline Encyclopedia (FTS4) + KnowledgeBase"
+ },
+ {
+  "name": "Awesome-RAG-Reasoning",
+  "url": "https://github.com/JebetrexxMC/Awesome-RAG-Reasoning",
+  "branch": "main",
+  "commit": "0813d3afe2ce6d25f4bd90e7b68145f2786bfaf1",
+  "upstream": "DavidZWZ/Awesome-RAG-Reasoning",
+  "used_for": "Retrieve-then-reason pipeline \u2192 Brain.java (wiki/search context before LLM)"
+ },
+ {
+  "name": "memvid",
+  "url": "https://github.com/JebetrexxMC/memvid",
+  "branch": "main",
+  "commit": "e6bd9f7b9c38cd8d5370fa0fc936ac1dcd751813",
+  "upstream": "memvid/memvid",
+  "used_for": "Single-file portable memory \u2192 compressed wiki DB split into asset parts"
+ },
+ {
+  "name": "nanobot",
+  "url": "https://github.com/JebetrexxMC/nanobot",
+  "branch": "main",
+  "commit": "a7c06ad336fbadc7100c45dab7ebe361ecfaa51f",
+  "upstream": "HKUDS/nanobot",
+  "used_for": "Lightweight agent + tool loop \u2192 Brain tool pipeline, JS skills"
+ },
+ {
+  "name": "QwenPaw",
+  "url": "https://github.com/JebetrexxMC/QwenPaw",
+  "branch": "main",
+  "commit": "daf4fbcc6ebaf3936bdf51ccac465cd2aa51932d",
+  "upstream": "agentscope-ai/QwenPaw",
+  "used_for": "Personal assistant on Qwen \u2192 on-device Qwen2.5 via MediaPipe (LocalLlm)"
+ },
+ {
+  "name": "historical-basemaps",
+  "url": "https://github.com/JebetrexxMC/historical-basemaps",
+  "branch": "master",
+  "commit": "2bc211ee968eef5706857a171e68c199ae47c80f",
+  "upstream": "aourednik/historical-basemaps",
+  "used_for": "World borders 123000 BC\u20132010 \u2192 assets/atlas (History Atlas), GPL-3.0"
+ },
+ {
+  "name": "Vane",
+  "url": "https://github.com/JebetrexxMC/Vane",
+  "branch": "master",
+  "commit": "81b04e803e4b286f5be6b4a937d4d5904542b298",
+  "upstream": "ItzCrazyKns/Vane",
+  "used_for": "AI answering engine (search + cite) \u2192 WebSearch + sources in replies"
+ },
+ {
+  "name": "local-llm-searxng-agent",
+  "url": "https://github.com/JebetrexxMC/local-llm-searxng-agent",
+  "branch": "master",
+  "commit": "2ca8eff24c918caf3fd464766158127daf0b77a7",
+  "upstream": "Dev-TechT/local-llm-searxng-agent",
+  "used_for": "Local LLM + SearXNG agent \u2192 searxng_url setting, server/companion"
+ },
+ {
+  "name": "searxng",
+  "url": "https://github.com/JebetrexxMC/searxng",
+  "branch": "master",
+  "commit": "810901eb5506e1f62c0c57bf44c846e9361a78d0",
+  "upstream": "searxng/searxng",
+  "used_for": "Metasearch engine \u2192 WebSearch first backend, docker in server/companion"
+ },
+ {
+  "name": "ask-search",
+  "url": "https://github.com/JebetrexxMC/ask-search",
+  "branch": "master",
+  "commit": "901c1ec1f80704a0b0556c9281826d8b047ac581",
+  "upstream": "ythx-101/ask-search",
+  "used_for": "Search wrapper for agents \u2192 WebSearch fallback chain (SearXNG\u2192DuckDuckGo\u2192Wikipedia)"
+ },
+ {
+  "name": "crawl4ai",
+  "url": "https://github.com/JebetrexxMC/crawl4ai",
+  "branch": "main",
+  "commit": "4e4bab5d44a7557eb403f137ec589833368a3e38",
+  "upstream": "unclecode/crawl4ai",
+  "used_for": "Page \u2192 clean text \u2192 WebReader; crawl4ai container in server/companion"
+ },
+ {
+  "name": "firecrawl",
+  "url": "https://github.com/JebetrexxMC/firecrawl",
+  "branch": "main",
+  "commit": "97f726cb4723b3c6c4733a5e4d0763b5d24d7208",
+  "upstream": "firecrawl/firecrawl",
+  "used_for": "Read any URL for the LLM \u2192 WebReader 'read <url>'"
+ },
+ {
+  "name": "kokoro-onnx",
+  "url": "https://github.com/JebetrexxMC/kokoro-onnx",
+  "branch": "main",
+  "commit": "3596b26764286a7de9d90c363e988d50578918e5",
+  "upstream": "thewh1teagle/kokoro-onnx",
+  "used_for": "High quality TTS \u2192 /tts endpoint in server/companion"
+ },
+ {
+  "name": "fish-speech",
+  "url": "https://github.com/JebetrexxMC/fish-speech",
+  "branch": "main",
+  "commit": "0f8a12e8a651062fdee9c33a894bdccd3a8513f1",
+  "upstream": "fishaudio/fish-speech",
+  "used_for": "Voice cloning TTS (optional) \u2192 documented in server/companion"
+ },
+ {
+  "name": "Open-LLM-VTuber",
+  "url": "https://github.com/JebetrexxMC/Open-LLM-VTuber",
+  "branch": "main",
+  "commit": "992309c0aa19845960228f880013d4685fde93b5",
+  "upstream": "Open-LLM-VTuber/Open-LLM-VTuber",
+  "used_for": "VTuber overlay + expressions + hands-free voice \u2192 OverlayService, Avatar, mic input"
+ },
+ {
+  "name": "Soul-of-Waifu",
+  "url": "https://github.com/JebetrexxMC/Soul-of-Waifu",
+  "branch": "main",
+  "commit": "76d04960a9549d7b9fba6d986932232de5b57391",
+  "upstream": "jofizcd/Soul-of-Waifu",
+  "used_for": "Character roleplay & emotion sprites \u2192 8 expression sprites + emotion tags"
+ },
+ {
+  "name": "awesome-ai-vtubers",
+  "url": "https://github.com/JebetrexxMC/awesome-ai-vtubers",
+  "branch": "main",
+  "commit": "b028a6f959ed5f1668a2b459aa67e3d88b1d4fd7",
+  "upstream": "proj-airi/awesome-ai-vtubers",
+  "used_for": "Reference list of AI VTubers \u2192 design inspiration"
+ },
+ {
+  "name": "SentiCore",
+  "url": "https://github.com/JebetrexxMC/SentiCore",
+  "branch": "main",
+  "commit": "fceff6e045543f77b7ec74c8e455ff977c278761",
+  "upstream": "chuchuyei/SentiCore",
+  "used_for": "Multi-dimensional emotion engine \u2192 EmotionEngine (valence/arousal/affection)"
+ },
+ {
+  "name": "OpenHer",
+  "url": "https://github.com/JebetrexxMC/OpenHer",
+  "branch": "main",
+  "commit": "ef5b2145c9c15582499ecc5fb9d10376d82eccdf",
+  "upstream": "kellyvv/OpenHer",
+  "used_for": "Persona engine where personality emerges \u2192 Persona + mood drift + idle chatter"
+ }
+]

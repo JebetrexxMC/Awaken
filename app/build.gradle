@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ai.awaken.waken'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ai.awaken.waken'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('WAKEN_VERSION_CODE') ?: '1')
+        versionName System.getenv('WAKEN_VERSION_NAME') ?: '1.0.0'
+    }
+
+    def ks = file(System.getenv('WAKEN_KEYSTORE') ?: "${rootDir}/keystore/waken-release.jks")
+    signingConfigs {
+        release {
+            storeFile ks
+            storePassword System.getenv('WAKEN_KEYSTORE_PASS') ?: 'awakenwaken'
+            keyAlias System.getenv('WAKEN_KEY_ALIAS') ?: 'waken'
+            keyPassword System.getenv('WAKEN_KEY_PASS') ?: 'awakenwaken'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    // Keep the offline atlas + art uncompressed so they can be streamed directly.
+    androidResources { noCompress += ['geojson', 'svg', 'png', 'json', 'gz', 'part0', 'part1', 'part2'] }
+
+    packagingOptions { jniLibs { useLegacyPackaging true } }
+}
+
+dependencies {
+    // On-device LLM brain (Qwen2.5 .task models downloaded inside the app)
+    implementation 'com.google.mediapipe:tasks-genai:0.10.24'
+}

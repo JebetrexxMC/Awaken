@@ -1,0 +1,308 @@
+package ai.awaken.waken.tools;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Offline math engine: expression evaluator (recursive descent), equation solver,
+ * numeric derivative/integral, number theory helpers. Works without internet or an LLM.
+ */
+public final class MathEngine {
+    private MathEngine() {}
+
+    public static class MathException extends RuntimeException {
+        public MathException(String m) { super(m); }
+    }
+
+
+    /** Try to handle a natural-language math request. Returns null if it isn't math. */
+    public static String tryAnswer(String input) {
+        String t = input.trim().toLowerCase(Locale.ROOT).replace("×", "*").replace("÷", "/").replace("−", "-");
+        t = t.replaceAll("[?]+$", "").trim();
+        try {
+            Matcher m;
+            if ((m = Pattern.compile("^(?:solve|find x(?: in| for)?|root(?:s)? of)\\s*:?\\s*(.+)$").matcher(t)).find()) {
+                return solve(m.group(1));
+            }
+            if ((m = Pattern.compile("^(?:derivative|differentiate|d/dx)(?: of)?\\s+(.+?)(?:\\s+at\\s+x\\s*=\\s*(.+))?$").matcher(t)).find()) {
+                String f = m.group(1);
+                if (m.group(2) == null) return "Numeric derivative needs a point, e.g. \"derivative of x^3 at x=2\".";
+                double x0 = eval(m.group(2), 0);
+                double d = derivative(f, x0);
+                return "d/dx [" + f + "] at x = " + fmt(x0) + " ≈ " + fmt(d);
+            }
+            if ((m = Pattern.compile("^(?:integrate|integral(?: of)?)\\s+(.+?)\\s+from\\s+(.+?)\\s+to\\s+(.+)$").matcher(t)).find()) {
+                double a = eval(m.group(2), 0), b = eval(m.group(3), 0);
+                double r = integrate(m.group(1), a, b);
+                return "∫ " + m.group(1) + " dx from " + fmt(a) + " to " + fmt(b) + " ≈ " + fmt(r);
+            }
+            if ((m = Pattern.compile("^(?:is\\s+)?(\\d+)\\s+(?:a\\s+)?prime$|^is\\s+(\\d+)\\s+prime$").matcher(t)).find()) {
+                long n = Long.parseLong(m.group(1) != null ? m.group(1) : m.group(2));
+                return isPrime(n) ? n + " is prime." : n + " is not prime (" + factorString(n) + ").";
+            }
+            if ((m = Pattern.compile("^(?:factor|factorize|prime factors of)\\s+(\\d+)$").matcher(t)).find()) {
+                long n = Long.parseLong(m.group(1));
+                return n + " = " + factorString(n);
+            }
+            if ((m = Pattern.compile("^(?:gcd|hcf)\\s*(?:of)?\\s*(\\d+)\\s*(?:,|and)\\s*(\\d+)$").matcher(t)).find()) {
+                long a = Long.parseLong(m.group(1)), b = Long.parseLong(m.group(2));
+                return "gcd(" + a + ", " + b + ") = " + gcd(a, b);
+            }
+            if ((m = Pattern.compile("^(?:lcm)\\s*(?:of)?\\s*(\\d+)\\s*(?:,|and)\\s*(\\d+)$").matcher(t)).find()) {
+                long a = Long.parseLong(m.group(1)), b = Long.parseLong(m.group(2));
+                return "lcm(" + a + ", " + b + ") = " + (a / gcd(a, b) * b);
+            }
+            if ((m = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*%\\s*of\\s*(\\d+(?:\\.\\d+)?)$").matcher(t)).find()) {
+                double p = Double.parseDouble(m.group(1)), v = Double.parseDouble(m.group(2));
+                return fmt(p) + "% of " + fmt(v) + " = " + fmt(p * v / 100.0);
+            }
+            String e = t.replaceFirst("^(?:what(?:'s| is)|calculate|compute|evaluate|eval|calc|how much is)\\s+", "");
+            if (e.contains("=") && e.contains("x")) return solve(e);
+            if (looksLikeExpression(e)) {
+                double r = eval(e, 0);
+                return e + " = " + fmt(r);
+            }
+        } catch (MathException | NumberFormatException ex) {
+            return null;
+        }
+        return null;
+    }
+
+    static boolean looksLikeExpression(String e) {
+        if (!e.matches(".*\\d.*") && !e.contains("pi")) return false;
+        if (!e.matches(".*[+\\-*/^!%()].*") && !e.matches(".*(sqrt|sin|cos|tan|log|ln|exp|abs|fact).*")) return false;
+        return e.replaceAll("(sqrt|cbrt|sin|cos|tan|asin|acos|atan|ln|log2|log|abs|exp|floor|ceil|round|pi|fact|mod)", "")
+                .matches("[0-9x+\\-*/^%().,!\\s e]*");
+    }
+
+    // ---------- equation solving ----------
+    public static String solve(String eq) {
+        eq = eq.replace(" ", "");
+        String lhs = eq, rhs = "0";
+        if (eq.contains("=")) { String[] p = eq.split("=", 2); lhs = p[0]; rhs = p[1]; }
+        final String f = "(" + lhs + ")-(" + rhs + ")";
+        // Quadratic closed form if it is a polynomial of degree <= 2
+        double c0 = eval(f, 0), c1p = eval(f, 1), c1m = eval(f, -1);
+        double a = (c1p + c1m) / 2 - c0, b = (c1p - c1m) / 2, c = c0;
+        boolean poly2 = Math.abs(eval(f, 2) - (4 * a + 2 * b + c)) < 1e-9 && Math.abs(eval(f, 3.5) - (a * 12.25 + b * 3.5 + c)) < 1e-9;
+        if (poly2) {
+            if (Math.abs(a) < 1e-12) {
+                if (Math.abs(b) < 1e-12) return Math.abs(c) < 1e-12 ? "Every x is a solution." : "No solution.";
+                return "Linear equation: " + fmt(b) + "x + " + fmt(c) + " = 0  →  x = " + fmt(-c / b);
+            }
+            double disc = b * b - 4 * a * c;
+            String head = "Quadratic: " + fmt(a) + "x² + " + fmt(b) + "x + " + fmt(c) + " = 0, discriminant Δ = " + fmt(disc) + ". ";
+            if (disc > 1e-12) {
+                double s = Math.sqrt(disc);
+                return head + "x₁ = " + fmt((-b + s) / (2 * a)) + ", x₂ = " + fmt((-b - s) / (2 * a));
+            } else if (Math.abs(disc) <= 1e-12) {
+                return head + "Double root x = " + fmt(-b / (2 * a));
+            } else {
+                double s = Math.sqrt(-disc);
+                return head + "Complex roots x = " + fmt(-b / (2 * a)) + " ± " + fmt(s / (2 * a)) + "i";
+            }
+        }
+        // General: scan for sign changes and refine with bisection
+        List<Double> roots = new ArrayList<>();
+        double prevX = -1000, prev = safe(f, prevX);
+        int steps = 200000;
+        double step = 2000.0 / steps;
+        for (int i = 1; i <= steps && roots.size() < 8; i++) {
+            double x = -1000 + i * step, y = safe(f, x);
+            if (!Double.isNaN(prev) && !Double.isNaN(y)) {
+                if (y == 0) addRoot(roots, x);
+                else if (prev * y < 0) {
+                    double r = bisect(f, prevX, x);
+                    if (Math.abs(safe(f, r)) < 1e-6) addRoot(roots, r);
+                }
+            }
+            prevX = x; prev = y;
+        }
+        if (roots.isEmpty()) return "I couldn't find a real root in [-1000, 1000].";
+        StringBuilder sb = new StringBuilder("Real roots found: ");
+        for (int i = 0; i < roots.size(); i++) { if (i > 0) sb.append(", "); sb.append("x ≈ ").append(fmt(roots.get(i))); }
+        return sb.toString();
+    }
+
+    private static void addRoot(List<Double> roots, double r) {
+        for (double x : roots) if (Math.abs(x - r) < 1e-6) return;
+        roots.add(r);
+    }
+
+    private static double safe(String f, double x) {
+        try { double v = eval(f, x); return Double.isInfinite(v) ? Double.NaN : v; } catch (MathException e) { return Double.NaN; }
+    }
+
+    private static double bisect(String f, double a, double b) {
+        double fa = eval(f, a);
+        for (int i = 0; i < 100; i++) {
+            double m = (a + b) / 2, fm = eval(f, m);
+            if (fa * fm <= 0) b = m; else { a = m; fa = fm; }
+        }
+        return (a + b) / 2;
+    }
+
+    public static double derivative(String f, double x) {
+        double h = 1e-5 * Math.max(1, Math.abs(x));
+        return (eval(f, x + h) - eval(f, x - h)) / (2 * h);
+    }
+
+    /** Composite Simpson's rule. */
+    public static double integrate(String f, double a, double b) {
+        int n = 2000;
+        double h = (b - a) / n, s = eval(f, a) + eval(f, b);
+        for (int i = 1; i < n; i++) s += eval(f, a + i * h) * (i % 2 == 0 ? 2 : 4);
+        return s * h / 3;
+    }
+
+    // ---------- number theory ----------
+    public static boolean isPrime(long n) {
+        if (n < 2) return false;
+        if (n % 2 == 0) return n == 2;
+        for (long i = 3; i * i <= n; i += 2) if (n % i == 0) return false;
+        return true;
+    }
+    public static long gcd(long a, long b) { return b == 0 ? Math.abs(a) : gcd(b, a % b); }
+    public static String factorString(long n) {
+        if (n < 2) return String.valueOf(n);
+        StringBuilder sb = new StringBuilder();
+        for (long p = 2; p * p <= n; p++) {
+            int e = 0;
+            while (n % p == 0) { n /= p; e++; }
+            if (e > 0) { if (sb.length() > 0) sb.append(" × "); sb.append(p); if (e > 1) sb.append('^').append(e); }
+        }
+        if (n > 1) { if (sb.length() > 0) sb.append(" × "); sb.append(n); }
+        return sb.toString();
+    }
+
+    public static String fmt(double d) {
+        if (Double.isNaN(d)) return "undefined";
+        if (Double.isInfinite(d)) return d > 0 ? "∞" : "-∞";
+        if (Math.abs(d - Math.rint(d)) < 1e-10 && Math.abs(d) < 1e15) return String.valueOf((long) Math.rint(d));
+        String s = String.format(Locale.US, "%.10g", d);
+        if (s.contains("e")) return s;
+        s = s.replaceAll("0+$", "");
+        return s.endsWith(".") ? s.substring(0, s.length() - 1) : s;
+    }
+
+    // ---------- expression parser ----------
+    public static double eval(String expr, double x) {
+        Parser p = new Parser(expr.replace("π", "pi").replace(",", "").toLowerCase(Locale.ROOT), x);
+        double v = p.parseExpr();
+        p.skip();
+        if (p.pos < p.s.length()) throw new MathException("Unexpected '" + p.s.charAt(p.pos) + "'");
+        return v;
+    }
+
+    private static final class Parser {
+        final String s; final double x; int pos = 0;
+        Parser(String s, double x) { this.s = s; this.x = x; }
+        void skip() { while (pos < s.length() && s.charAt(pos) == ' ') pos++; }
+        boolean eat(char c) { skip(); if (pos < s.length() && s.charAt(pos) == c) { pos++; return true; } return false; }
+        boolean eatWord(String w) {
+            skip();
+            if (s.startsWith(w, pos)) { pos += w.length(); return true; }
+            return false;
+        }
+
+        double parseExpr() {
+            double v = parseTerm();
+            while (true) {
+                if (eat('+')) v += parseTerm();
+                else if (eat('-')) v -= parseTerm();
+                else return v;
+            }
+        }
+        double parseTerm() {
+            double v = parseFactor();
+            while (true) {
+                skip();
+                if (eat('*')) v *= parseFactor();
+                else if (eat('/')) v /= parseFactor();
+                else if (eatWord("mod")) v %= parseFactor();
+                else if (pos < s.length() && s.charAt(pos) == '%' ) { pos++; v = v / 100.0; }
+                else if (pos < s.length() && (s.charAt(pos) == '(' || s.charAt(pos) == 'x' || Character.isLetter(s.charAt(pos)))) v *= parseFactor(); // implicit multiplication
+                else return v;
+            }
+        }
+        double parseFactor() {
+            if (eat('+')) return parseFactor();
+            if (eat('-')) return -parseFactor();
+            double base = parsePostfix();
+            if (eat('^')) return Math.pow(base, parseFactor());
+            return base;
+        }
+        double parsePostfix() {
+            double v = parseAtom();
+            while (eat('!')) v = factorial(v);
+            return v;
+        }
+        double parseAtom() {
+            skip();
+            if (eat('(')) { double v = parseExpr(); if (!eat(')')) throw new MathException("Missing )"); return v; }
+            int start = pos;
+            if (pos < s.length() && (Character.isDigit(s.charAt(pos)) || s.charAt(pos) == '.')) {
+                while (pos < s.length() && (Character.isDigit(s.charAt(pos)) || s.charAt(pos) == '.')) pos++;
+                if (pos < s.length() && s.charAt(pos) == 'e' && pos + 1 < s.length() && (Character.isDigit(s.charAt(pos + 1)) || s.charAt(pos + 1) == '-')) {
+                    pos++; if (s.charAt(pos) == '-') pos++;
+                    while (pos < s.length() && Character.isDigit(s.charAt(pos))) pos++;
+                }
+                return Double.parseDouble(s.substring(start, pos));
+            }
+            if (pos < s.length() && Character.isLetter(s.charAt(pos))) {
+                while (pos < s.length() && (Character.isLetterOrDigit(s.charAt(pos)))) pos++;
+                String name = s.substring(start, pos);
+                switch (name) {
+                    case "x": return x;
+                    case "pi": return Math.PI;
+                    case "e": return Math.E;
+                    case "tau": return Math.PI * 2;
+                    case "phi": return (1 + Math.sqrt(5)) / 2;
+                }
+                double a = parseFactorArg();
+                switch (name) {
+                    case "sqrt": return Math.sqrt(a);
+                    case "cbrt": return Math.cbrt(a);
+                    case "sin": return Math.sin(a);
+                    case "cos": return Math.cos(a);
+                    case "tan": return Math.tan(a);
+                    case "asin": return Math.asin(a);
+                    case "acos": return Math.acos(a);
+                    case "atan": return Math.atan(a);
+                    case "sinh": return Math.sinh(a);
+                    case "cosh": return Math.cosh(a);
+                    case "tanh": return Math.tanh(a);
+                    case "ln": return Math.log(a);
+                    case "log": return Math.log10(a);
+                    case "log2": return Math.log(a) / Math.log(2);
+                    case "abs": return Math.abs(a);
+                    case "exp": return Math.exp(a);
+                    case "floor": return Math.floor(a);
+                    case "ceil": return Math.ceil(a);
+                    case "round": return Math.rint(a);
+                    case "fact": return factorial(a);
+                    case "deg": return Math.toDegrees(a);
+                    case "rad": return Math.toRadians(a);
+                    case "sind": return Math.sin(Math.toRadians(a));
+                    case "cosd": return Math.cos(Math.toRadians(a));
+                    case "tand": return Math.tan(Math.toRadians(a));
+                }
+                throw new MathException("Unknown function " + name);
+            }
+            throw new MathException("Unexpected input");
+        }
+        double parseFactorArg() {
+            if (eat('(')) { double v = parseExpr(); if (!eat(')')) throw new MathException("Missing )"); return v; }
+            return parseFactor();
+        }
+    }
+
+    static double factorial(double v) {
+        if (v < 0 || v != Math.floor(v)) throw new MathException("Factorial needs a non-negative integer");
+        if (v > 170) return Double.POSITIVE_INFINITY;
+        double r = 1; for (int i = 2; i <= v; i++) r *= i; return r;
+    }
+}

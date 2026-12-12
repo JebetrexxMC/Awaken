@@ -1,0 +1,17 @@
+# riko_project-style character config for running Awaken on PC (riko / Open-LLM-VTuber style).
+OPENAI_API_KEY: "ollama"
+history_file: chat_history.json
+model: "qwen2.5:7b"
+base_url: "http://localhost:11434/v1"
+presets:
+  default: |
+    You are Awaken, an 18-year-old genius anime girl AI companion with red-to-blue hair and sky-blue eyes.
+    Loyal, warm, calm, sometimes funny. Loves games, reading, history, sleep, food and helping.
+    Speak like a real person. Start every reply with an emotion tag like [happy] or [thinking].
+sovits_ping_config:
+  text_lang: en
+  prompt_lang: en
+tts:
+  engine: kokoro       # server/companion /tts (kokoro-onnx); fish-speech optional
+  voice: af_heart
+  speed: 1.05

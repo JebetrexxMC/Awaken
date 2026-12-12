@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Awaken History Atlas</title>
+<style>
+  html,body{margin:0;height:100%;background:#0B1026;color:#F1F5F9;font-family:system-ui,Roboto,sans-serif;overflow:hidden}
+  #top{position:fixed;top:0;left:0;right:0;padding:10px 14px;background:linear-gradient(#0B1026,#0B1026ee);z-index:2}
+  h1{font-size:18px;margin:0 0 4px} #year{color:#38BDF8;font-weight:700}
+  input[type=range]{width:100%;accent-color:#E11D48}
+  #info{position:fixed;left:12px;right:12px;bottom:12px;background:#141B3Dee;border:1px solid #E11D48;border-radius:14px;padding:10px 12px;font-size:14px;z-index:2}
+  canvas{position:fixed;inset:0;touch-action:none}
+  .row{display:flex;gap:8px;align-items:center}
+  button{background:#1E3A8A;color:#fff;border:0;border-radius:12px;padding:6px 10px;font-size:13px}
+  #mode{margin-left:auto}
+</style></head>
+<body>
+<div id="top">
+  <div class="row"><h1>History Atlas · <span id="year">…</span></h1><button id="mode">SVG view</button></div>
+  <input id="slider" type="range" min="0" max="0" step="1">
+</div>
+<canvas id="c"></canvas>
+<img id="svg" style="display:none;position:fixed;top:90px;left:0;width:100%;background:#fff">
+<div id="info">Drag to pan, pinch to zoom, tap a region to see who ruled it. Data: historical-basemaps (A. Ourednik, GPL-3.0).</div>
+<script>
+var years = JSON.parse(Atlas.years());
+var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+var feats = [], scale = 1, ox = 0, oy = 0, W, H, dpr = window.devicePixelRatio || 1, svgMode = false;
+function label(y){return y<0?(-y)+' BC':y+' AD'}
+function resize(){W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
+  if(!scale||scale===1){scale=W/360;ox=0;oy=H/2-0;} draw();}
+function proj(lon,lat){return [W/2+(lon*scale)+ox, H/2-(lat*scale)+oy];}
+function hue(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
+function ring(r){for(var i=0;i<r.length;i++){var p=proj(r[i][0],r[i][1]);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}ctx.closePath();}
+function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#0e2a47';ctx.fillRect(0,0,W,H);
+  ctx.lineWidth=0.6;
+  for(var f of feats){var g=f.geometry;if(!g)continue;var n=(f.properties&&f.properties.NAME)||'';
+    ctx.fillStyle=n?'hsl('+hue(n)+',55%,52%)':'#cbd5e1';ctx.strokeStyle='#0B1026';
+    ctx.beginPath();
+    var polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+    for(var p of polys)for(var r of p)ring(r);
+    ctx.fill('evenodd');ctx.stroke();}
+  if(scale>W/200){ctx.fillStyle='#fff';ctx.font='11px sans-serif';ctx.textAlign='center';
+    for(var f of feats){if(!f._c||!f.properties||!f.properties.NAME)continue;var p=proj(f._c[0],f._c[1]);
+      if(f._a*scale*scale>900)ctx.fillText(f.properties.NAME,p[0],p[1]);}}
+}
+function centroid(f){var g=f.geometry;if(!g)return;var polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+  var best=null,ba=0;for(var p of polys){var r=p[0],a=0,cx=0,cy=0;for(var i=0,j=r.length-1;i<r.length;j=i++){var t=r[j][0]*r[i][1]-r[i][0]*r[j][1];a+=t;cx+=(r[j][0]+r[i][0])*t;cy+=(r[j][1]+r[i][1])*t;}
+  a/=2;if(Math.abs(a)>ba&&a!==0){ba=Math.abs(a);best=[cx/(6*a),cy/(6*a)];}}f._c=best;f._a=ba;}
+function load(i){var y=years[i];document.getElementById('year').textContent=label(y);
+  if(svgMode){document.getElementById('svg').src='svg/world_'+(y<0?'bc'+(-y):y)+'.svg';return;}
+  setTimeout(function(){var gj=JSON.parse(Atlas.geojson(y));feats=gj.features||[];feats.forEach(centroid);draw();
+  document.getElementById('info').textContent=label(y)+': '+feats.length+' regions. Tap one to learn who ruled it.';},10);}
+function inside(pt,r){var x=pt[0],y=pt[1],c=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];
+  if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;}
+function pick(sx,sy){var lon=(sx-W/2-ox)/scale,lat=-(sy-H/2-oy)/scale;
+  for(var f of feats){var g=f.geometry;if(!g)continue;var polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+    for(var p of polys)if(inside([lon,lat],p[0])){var pr=f.properties||{};
+      document.getElementById('info').innerHTML='<b>'+(pr.NAME||'Unclaimed')+'</b>'+(pr.SUBJECTO&&pr.SUBJECTO!==pr.NAME?' · part of '+pr.SUBJECTO:'')+(pr.PARTOF&&pr.PARTOF!==pr.NAME?' · '+pr.PARTOF:'')+'<br><small>'+document.getElementById('year').textContent+' · lat '+lat.toFixed(1)+', lon '+lon.toFixed(1)+'</small>';return;}}
+  document.getElementById('info').textContent='Ocean or unmapped land.';}
+var sl=document.getElementById('slider');sl.max=years.length-1;
+var start=years.indexOf(1500);sl.value=start>=0?start:years.length-1;sl.oninput=function(){load(+sl.value)};
+document.getElementById('mode').onclick=function(){svgMode=!svgMode;this.textContent=svgMode?'Interactive':'SVG view';
+  document.getElementById('svg').style.display=svgMode?'block':'none';cv.style.display=svgMode?'none':'block';load(+sl.value);};
+var touches={},lastDist=0,moved=false,sx0=0,sy0=0;
+cv.addEventListener('pointerdown',function(e){touches[e.pointerId]=[e.clientX,e.clientY];moved=false;sx0=e.clientX;sy0=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!touches[e.pointerId])return;var ids=Object.keys(touches);
+  if(ids.length===1){ox+=e.clientX-touches[e.pointerId][0];oy+=e.clientY-touches[e.pointerId][1];}
+  touches[e.pointerId]=[e.clientX,e.clientY];
+  if(ids.length===2){var a=touches[ids[0]],b=touches[ids[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(lastDist){var k=d/lastDist,mx=(a[0]+b[0])/2-W/2,my=(a[1]+b[1])/2-H/2;ox=mx-(mx-ox)*k;oy=my-(my-oy)*k;scale*=k;}lastDist=d;}
+  if(Math.hypot(e.clientX-sx0,e.clientY-sy0)>8)moved=true;requestAnimationFrame(draw);});
+function up(e){delete touches[e.pointerId];lastDist=0;if(!moved&&Object.keys(touches).length===0)pick(e.clientX,e.clientY);}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',function(e){var k=e.deltaY<0?1.15:1/1.15,mx=e.clientX-W/2,my=e.clientY-H/2;ox=mx-(mx-ox)*k;oy=my-(my-oy)*k;scale*=k;draw();});
+addEventListener('resize',resize);resize();load(+sl.value);
+</script></body></html>

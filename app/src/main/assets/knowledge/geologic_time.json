@@ -1,0 +1,146 @@
+{
+ "source": "International Chronostratigraphic Chart (ICS), simplified; inspired by DeepTimeKB",
+ "units": "Ma = million years ago",
+ "intervals": [
+  {
+   "name": "Hadean",
+   "rank": "eon",
+   "start_ma": 4567,
+   "end_ma": 4031,
+   "note": "Earth forms; Moon-forming impact; oldest zircon crystals."
+  },
+  {
+   "name": "Archean",
+   "rank": "eon",
+   "start_ma": 4031,
+   "end_ma": 2500,
+   "note": "First continents and earliest life (stromatolites, microbes)."
+  },
+  {
+   "name": "Proterozoic",
+   "rank": "eon",
+   "start_ma": 2500,
+   "end_ma": 538.8,
+   "note": "Great Oxidation Event, first eukaryotes, Snowball Earth, Ediacaran biota."
+  },
+  {
+   "name": "Phanerozoic",
+   "rank": "eon",
+   "start_ma": 538.8,
+   "end_ma": 0,
+   "note": "Eon of visible life: animals, plants, dinosaurs, mammals, humans."
+  },
+  {
+   "name": "Paleozoic",
+   "rank": "era",
+   "start_ma": 538.8,
+   "end_ma": 251.9,
+   "note": "Cambrian explosion to the Great Dying."
+  },
+  {
+   "name": "Mesozoic",
+   "rank": "era",
+   "start_ma": 251.9,
+   "end_ma": 66.0,
+   "note": "Age of reptiles and dinosaurs; Pangaea breaks apart."
+  },
+  {
+   "name": "Cenozoic",
+   "rank": "era",
+   "start_ma": 66.0,
+   "end_ma": 0,
+   "note": "Age of mammals; after the dinosaur extinction."
+  },
+  {
+   "name": "Cambrian",
+   "rank": "period",
+   "start_ma": 538.8,
+   "end_ma": 486.9,
+   "note": "Cambrian explosion: most animal phyla appear; trilobites."
+  },
+  {
+   "name": "Ordovician",
+   "rank": "period",
+   "start_ma": 486.9,
+   "end_ma": 443.8,
+   "note": "Marine life diversifies; first land plants; ends with a mass extinction."
+  },
+  {
+   "name": "Silurian",
+   "rank": "period",
+   "start_ma": 443.8,
+   "end_ma": 419.2,
+   "note": "Jawed fish; vascular plants spread on land."
+  },
+  {
+   "name": "Devonian",
+   "rank": "period",
+   "start_ma": 419.2,
+   "end_ma": 358.9,
+   "note": "Age of Fishes; first forests and tetrapods."
+  },
+  {
+   "name": "Carboniferous",
+   "rank": "period",
+   "start_ma": 358.9,
+   "end_ma": 298.9,
+   "note": "Coal swamps, giant insects, first reptiles."
+  },
+  {
+   "name": "Permian",
+   "rank": "period",
+   "start_ma": 298.9,
+   "end_ma": 251.9,
+   "note": "Pangaea; synapsids; ends with the largest mass extinction (~90% of species)."
+  },
+  {
+   "name": "Triassic",
+   "rank": "period",
+   "start_ma": 251.9,
+   "end_ma": 201.4,
+   "note": "First dinosaurs and mammals."
+  },
+  {
+   "name": "Jurassic",
+   "rank": "period",
+   "start_ma": 201.4,
+   "end_ma": 145.0,
+   "note": "Giant sauropods, first birds (Archaeopteryx)."
+  },
+  {
+   "name": "Cretaceous",
+   "rank": "period",
+   "start_ma": 145.0,
+   "end_ma": 66.0,
+   "note": "Flowering plants, T. rex; ends with the Chicxulub asteroid impact."
+  },
+  {
+   "name": "Paleogene",
+   "rank": "period",
+   "start_ma": 66.0,
+   "end_ma": 23.03,
+   "note": "Mammals radiate; early primates and whales."
+  },
+  {
+   "name": "Neogene",
+   "rank": "period",
+   "start_ma": 23.03,
+   "end_ma": 2.58,
+   "note": "Grasslands spread; first hominins."
+  },
+  {
+   "name": "Quaternary",
+   "rank": "period",
+   "start_ma": 2.58,
+   "end_ma": 0,
+   "note": "Ice ages; Homo sapiens appears (~300,000 years ago)."
+  },
+  {
+   "name": "Holocene",
+   "rank": "epoch",
+   "start_ma": 0.0117,
+   "end_ma": 0,
+   "note": "Since the last ice age: agriculture, cities, written history."
+  }
+ ]
+}

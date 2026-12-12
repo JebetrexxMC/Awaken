@@ -1,0 +1,68 @@
+{
+ "planets": [
+  {
+   "name": "Mercury",
+   "au": 0.39,
+   "diameter_km": 4879,
+   "orbit_days": 88,
+   "moons": 0,
+   "note": "Smallest planet, closest to the Sun."
+  },
+  {
+   "name": "Venus",
+   "au": 0.72,
+   "diameter_km": 12104,
+   "orbit_days": 225,
+   "moons": 0,
+   "note": "Hottest planet (~465 \u00b0C) due to a runaway greenhouse."
+  },
+  {
+   "name": "Earth",
+   "au": 1.0,
+   "diameter_km": 12742,
+   "orbit_days": 365.25,
+   "moons": 1,
+   "note": "Our home; the only known world with life."
+  },
+  {
+   "name": "Mars",
+   "au": 1.52,
+   "diameter_km": 6779,
+   "orbit_days": 687,
+   "moons": 2,
+   "note": "The red planet; home to Olympus Mons."
+  },
+  {
+   "name": "Jupiter",
+   "au": 5.2,
+   "diameter_km": 139820,
+   "orbit_days": 4333,
+   "moons": 95,
+   "note": "Largest planet; the Great Red Spot is a giant storm."
+  },
+  {
+   "name": "Saturn",
+   "au": 9.54,
+   "diameter_km": 116460,
+   "orbit_days": 10759,
+   "moons": 146,
+   "note": "Famous for its bright rings."
+  },
+  {
+   "name": "Uranus",
+   "au": 19.2,
+   "diameter_km": 50724,
+   "orbit_days": 30687,
+   "moons": 28,
+   "note": "Rotates on its side."
+  },
+  {
+   "name": "Neptune",
+   "au": 30.06,
+   "diameter_km": 49244,
+   "orbit_days": 60190,
+   "moons": 16,
+   "note": "Strongest winds in the solar system."
+  }
+ ]
+}

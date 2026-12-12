@@ -1,0 +1,117 @@
+# Awaken — run 24/7 on GitHub Actions, non-stop.
+# Pattern from JebetrexxMC/wagu (mp-247-servers.yml): each run is one "shift" of ~5h40m; just before it ends
+# it queues the next shift with workflow_dispatch, so she never goes offline. An hourly cron is a safety net
+# that restarts the chain if it ever breaks. A guard step stops duplicate chains.
+# Disable: set repository variable AWAKEN_RUNNER=off (Settings > Secrets and variables > Actions > Variables).
+name: Awaken run 24/7 (non-stop)
+
+on:
+  workflow_dispatch:
+    inputs:
+      handoff:
+        description: "Queued by the previous shift"
+        required: false
+        default: "false"
+  push:
+    branches: [main]
+    paths:
+      - "server/awaken_online/**"
+      - "online/**"
+      - ".github/workflows/awaken_run_24_7_github_workflows_action_nonstop.yml"
+  schedule:
+    - cron: "7 * * * *"
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+  models: read
+
+concurrency:
+  group: awaken-online-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  awaken:
+    if: vars.AWAKEN_RUNNER != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      AWAKEN_CHAT_KEY: ${{ secrets.AWAKEN_CHAT_KEY }}
+      WF: awaken_run_24_7_github_workflows_action_nonstop.yml
+      SHIFT_MIN: "340"
+      OVERLAP_MIN: "6"
+      SHIFT_NO: ${{ github.run_number }}
+    steps:
+      - name: Guard (only one shift at a time)
+        id: guard
+        run: |
+          for i in 1 2 3; do
+            others=$(gh run list -R "$GITHUB_REPOSITORY" -w "$WF" -s in_progress --json databaseId,event \
+              --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID})] | length" 2>/dev/null) && break
+            sleep 5
+          done
+          others=${others:-0}
+          echo "other running shifts: $others"
+          # A handoff shift is allowed to overlap its predecessor for a few minutes.
+          if [ "$others" -gt 0 ] && [ "${{ github.event.inputs.handoff }}" != "true" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Awaken is already online — nothing to do."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.run == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.guard.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        if: steps.guard.outputs.run == 'true'
+        run: pip install -q -r server/awaken_online/requirements.txt
+
+      - name: Awaken online (shift with hot update + duplicate-chain handover)
+        if: steps.guard.outputs.run == 'true'
+        run: |
+          set +e
+          start=$(date +%s)
+          deadline=$(( start + SHIFT_MIN * 60 ))
+          queued=0
+          newer() {  # a newer shift is already running -> hand over to it
+            gh run list -R "$GITHUB_REPOSITORY" -w "$WF" -s in_progress --json databaseId \
+              --jq "[.[] | select(.databaseId > ${GITHUB_RUN_ID})] | length" 2>/dev/null || echo 0
+          }
+          launch() {
+            SHIFT_MIN=$(( (deadline - $(date +%s)) / 60 )) python server/awaken_online/worker.py &
+            WPID=$!
+          }
+          launch
+          head_sha=$(git rev-parse HEAD)
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            sleep 60
+            # queue next shift a few minutes before this one ends
+            if [ $queued -eq 0 ] && [ "$(date +%s)" -ge $(( deadline - OVERLAP_MIN * 60 )) ]; then
+              gh workflow run "$WF" -R "$GITHUB_REPOSITORY" --ref main -f handoff=true && queued=1 && echo "next shift queued"
+            fi
+            # someone started a newer chain (or the handoff arrived early) -> stop this one
+            if [ $queued -eq 0 ] && [ "$(newer)" -gt 0 ]; then echo "newer shift running — handing over"; break; fi
+            # hot update: pull main every ~10 min; restart worker if her online code changed
+            if [ $(( ($(date +%s) - start) / 60 % 10 )) -eq 0 ]; then
+              git fetch -q origin main && new_sha=$(git rev-parse origin/main)
+              if [ "$new_sha" != "$head_sha" ] && ! git diff --quiet "$head_sha" "$new_sha" -- server/awaken_online online; then
+                echo "update found ($new_sha) — restarting worker"
+                git reset -q --hard "$new_sha"; head_sha=$new_sha
+                kill $WPID 2>/dev/null; wait $WPID 2>/dev/null; launch
+              fi
+            fi
+            kill -0 $WPID 2>/dev/null || { echo "worker exited — restarting"; sleep 10; launch; }
+          done
+          kill $WPID 2>/dev/null; wait $WPID 2>/dev/null
+          if [ $queued -eq 0 ] && [ "$(newer)" -eq 0 ]; then
+            gh workflow run "$WF" -R "$GITHUB_REPOSITORY" --ref main -f handoff=true && echo "next shift queued (end)"
+          fi
+          exit 0

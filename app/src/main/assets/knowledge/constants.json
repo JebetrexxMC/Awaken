@@ -1,0 +1,18 @@
+{
+ "speed of light": "299,792,458 m/s",
+ "gravitational constant": "6.67430e-11 m\u00b3\u00b7kg\u207b\u00b9\u00b7s\u207b\u00b2",
+ "planck constant": "6.62607015e-34 J\u00b7s",
+ "avogadro": "6.02214076e23 mol\u207b\u00b9",
+ "boltzmann constant": "1.380649e-23 J/K",
+ "elementary charge": "1.602176634e-19 C",
+ "electron mass": "9.1093837e-31 kg",
+ "proton mass": "1.67262192e-27 kg",
+ "gas constant": "8.314462618 J/(mol\u00b7K)",
+ "standard gravity": "9.80665 m/s\u00b2",
+ "absolute zero": "0 K = -273.15 \u00b0C",
+ "earth radius": "6,371 km (mean)",
+ "au": "149,597,870.7 km",
+ "light year": "9.4607e12 km",
+ "age of the universe": "about 13.8 billion years",
+ "age of the earth": "about 4.54 billion years"
+}
