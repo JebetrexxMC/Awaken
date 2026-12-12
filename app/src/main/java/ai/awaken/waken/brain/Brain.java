@@ -129,6 +129,10 @@ public class Brain {
             return finish("[sad] Okay... I've cleared my memory. It's like we're meeting for the first time. Hi, I'm Awaken.", "memory");
         }
 
+        // ---- everyday arithmetic ("1+1", "2+2 equals?", "hey Awaken what's 7 times 8"): answered exactly, never by a model ----
+        String quickMath = MathEngine.chat(text);
+        if (quickMath != null) return finish(quickMath, "math");
+
         // ---- who she is (always answered by her own identity, never by a search) ----
         String me = identity(lower, name);
         if (me != null) return finish(me, "persona");
@@ -145,7 +149,10 @@ public class Brain {
         StringBuilder tool = new StringBuilder();
         String direct = null; // a complete offline answer
         String math = MathEngine.tryAnswer(text);
-        if (math != null) { tool.append("Math engine: ").append(math).append('\n'); direct = math; }
+        if (math != null) {
+            // exact results go straight to you: small chat models often get numbers wrong
+            return finish("[thinking] " + pick("Okay... ", "Mm, let me see. ", "Got it. ", "") + math, "math");
+        }
         if (direct == null) {
             String h = atlas.tryAnswer(text);
             if (h != null) { tool.append("History atlas: ").append(h).append('\n'); direct = h; }

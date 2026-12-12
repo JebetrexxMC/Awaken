@@ -167,7 +167,8 @@ public class SettingsActivity extends Activity {
         check("Show frame rate on her (for testing smoothness)", "show_fps", false);
         check("Let me interrupt her: when I talk while she's speaking, she stops and listens", "barge_in", true);
         check("Only answer when I say \"Awaken\" (for noisy places)", "wake_word", false);
-        check("Hide the mic beep (mutes media for a moment when nothing is playing)", "silence_beep", true);
+        check("Hide the mic beep (mutes media for a moment; can make her quiet on some phones)", "silence_beep_v2", false);
+        check("Turn media volume up a little if it's at 0 when she talks", "auto_volume", true);
         check("Stand on the bottom edge of the screen", "stand_on_edge", true);
         check("Speak replies out loud", "voice_on", true);
         check("Appear on screen automatically when you leave the app", "auto_overlay", true);
@@ -198,8 +199,20 @@ public class SettingsActivity extends Activity {
                 new String[]{"Natural", "Light anime (default)", "Anime", "Extra cute"}, "light");
         Button test = new Button(this);
         test.setText("Test her voice");
-        test.setOnClickListener(v -> ai.awaken.waken.voice.Voice.get(this).speak(
-                "Hi, it's me, Awaken. Um, does my voice sound okay? Hehe, I practiced a little."));
+        TextView testInfo = note("");
+        test.setOnClickListener(v -> {
+            ai.awaken.waken.voice.Voice vc = ai.awaken.waken.voice.Voice.get(this);
+            boolean ok = vc.speak("Hi, it's me, Awaken. Um, does my voice sound okay? Hehe, I practiced a little.");
+            String why = vc.soundProblem();
+            testInfo.setText(!ok ? "She couldn't speak: " + (why != null ? why : "no voice engine is ready yet, try again in a few seconds.")
+                    : why != null ? why : "Playing... if you hear nothing, check the media volume (not the ringer).");
+            testInfo.postDelayed(() -> {
+                String e = vc.lastEngine();
+                String w = vc.soundProblem();
+                testInfo.setText((e.equals("neural") ? "She spoke with her own neural voice." : e.equals("phone") ? "She spoke with the phone voice (her neural voice wasn't ready)." : e.equals("companion") ? "She spoke with the companion server voice." : "No voice played.")
+                        + (w != null ? " " + w : ""));
+            }, 4000);
+        });
         col.addView(test);
 
         section("Human voice (companion server, optional)");

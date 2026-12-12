@@ -14,6 +14,16 @@ Awaken is an anime-girl AI companion for Android, inspired by riko_project and A
 - **Settings:** her (your name, voice, size, idle chatter), brain mode, API presets, on-device model download, Online (24/7), skills, About her / Memories / History Atlas, and **About & version** with an update check.
 - **Sharing:** send text from any app to Waken and she answers it in the overlay.
 
+## Voice, mouth and math fixes (v1.6)
+
+- **Her voice plays again.** Fixed the bug where she went silent: after she was interrupted (or a new reply started while one was playing) the audio thread got stuck writing to a paused output, so nothing played until the app was restarted. Each reply now gets a fresh audio output with non-blocking writes.
+- **Never silent:** if her neural voice isn't loaded yet (or can't load on the phone), she answers with the phone voice right away instead of waiting in silence. She plays on the normal media volume, unmutes media if it was left muted, and turns it up a little if it's at 0 (Settings toggle).
+- The old "hide the mic beep" trick muted media and could mute her too; it's now off by default.
+- **Interrupt-to-listen no longer cuts her off.** It used to start before her sound did, then mistook her own first word for you talking. It now arms only after her voice is actually playing.
+- **One mouth, no "something inside her mouth".** Happy, surprised, sleepy, gaming and other faces have a mouth painted into the art; the talking mouth was drawn half-transparent on top of it, so two mouths moved at once. While she talks the painted mouth is now covered with skin and a single solid mouth opens from her lips (`scripts/make_mouth_covers.py`). Her lips stay closed while a reply is loading, and they don't move at all when there's no sound.
+- **Math answers are exact:** "1+1", "2+2 equals?", "what's 2 + 2 =", "hey Awaken, 7 times 8", "1 + 1 equals what", "is 2+2 equal to 4", "2+2=5?", "sum of 2 and 3", "subtract 3 from 10", "what's 15% of 200", "half of 90". Arithmetic is answered by her math engine directly, never guessed by a chat model, and she reads it naturally ("two plus two equals four").
+- Settings > Test her voice now tells you which voice played and why you might not hear her (media muted, volume 0).
+
 ## Instant voice and 120 fps (v1.5)
 
 - **Voice start-up** (Settings > Her voice): *Instant* (default) loads her neural voice on a high-priority thread as soon as the app opens, runs a warm-up line, and pre-records her greetings, goodbyes and quick replies to a small on-phone cache (up to 40 MB), so she speaks right after Launch. *Normal* loads at Launch; *Low memory* loads on first use and frees it when stopped. Settings shows how long the voice took to load.

@@ -41,7 +41,13 @@ public final class NeuralVoice {
     private static final String TAG = "AwakenVoice";
     private static NeuralVoice instance;
 
-    public interface Callback { void onStart(); void onDone(); }
+    public interface Callback {
+        /** The first sample is actually coming out of the speaker. */
+        void onStart();
+        void onDone();
+        /** Nothing could be played with the neural voice (model missing, still loading, error): use another voice. */
+        default void onFail() { onDone(); }
+    }
 
     /** Voices (Kokoro v1.0 speaker ids) offered in Settings. */
     public static final String[] VOICE_KEYS = {"heart", "bella", "nicole", "sky", "nova", "jessica", "alpha"};
@@ -67,11 +73,12 @@ public final class NeuralVoice {
     private final ExecutorService play = Executors.newSingleThreadExecutor();
     private volatile LinkedBlockingQueue<float[]> queue = new LinkedBlockingQueue<>();
     private static final float[] END = new float[0];
+    private static final float[] FAIL = new float[0];
     private final Random rnd = new Random();
     private volatile OfflineTts tts;
     private volatile boolean loading = false, failed = false;
     private volatile int generation = 0;
-    private AudioTrack track;
+    private volatile AudioTrack track;
     private int rate = 24000;
     // lip-sync envelope: one value per 10 ms of audio in the current utterance
     private final Object envLock = new Object();
@@ -314,6 +321,7 @@ public final class NeuralVoice {
         pending.incrementAndGet();
         play.execute(() -> playLoop(g, q, pitch, cb));
         Runnable job = () -> {
+            int produced = 0;
             try {
                 for (String[] p : parts) {
                     if (g != generation) break;
@@ -321,7 +329,7 @@ public final class NeuralVoice {
                     float[] s = readCache(cf);
                     if (s == null) {
                         // not cached: wait for the model if it's still loading (a few seconds at most)
-                        long until = android.os.SystemClock.elapsedRealtime() + 20000;
+                        long until = android.os.SystemClock.elapsedRealtime() + (produced == 0 ? 9000 : 20000);
                         if (tts == null && !loading && !failed) warmUp();
                         while (tts == null && !failed && g == generation && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(40);
                         OfflineTts t = tts;
@@ -343,12 +351,14 @@ public final class NeuralVoice {
                     for (int i = 0; i < f; i++) { float k = i / (float) f; withPause[i] *= k; withPause[s.length - 1 - i] *= k; }
                     appendEnvelope(withPause);
                     q.put(withPause);
+                    produced++;
                 }
             } catch (Throwable e) {
                 Log.w(TAG, "speak failed", e);
             } finally {
                 pending.decrementAndGet();
-                try { q.put(END); } catch (InterruptedException ignored) {}
+                // nothing came out (model not ready in time / failed): tell Voice so she still speaks with the phone voice
+                try { q.put(produced == 0 && g == generation ? FAIL : END); } catch (InterruptedException ignored) {}
             }
         };
         // cached lines don't need the model thread, so they start instantly even while it's busy
@@ -357,62 +367,100 @@ public final class NeuralVoice {
     }
 
     private void playLoop(int g, LinkedBlockingQueue<float[]> queue, float pitch, Callback cb) {
-        boolean started = false;
+        boolean started = false, failedHere = false, dead = false;
         long frames = 0;
+        AudioTrack tr = null;
         try {
-            while (g == generation) {
+            while (g == generation && !dead) {
                 float[] chunk = queue.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
                 if (chunk == null) continue;
+                if (chunk == FAIL) { failedHere = !started; break; }
                 if (chunk == END) break;
-                AudioTrack tr = ensureTrack(pitch);
-                if (!started) {
-                    headBase = tr.getPlaybackHeadPosition() & 0xFFFFFFFFL;
+                if (tr == null) {
+                    tr = newTrack(pitch);
+                    if (tr == null) { failedHere = true; break; }
+                    synchronized (this) {
+                        if (g != generation) { tr.release(); tr = null; break; }
+                        track = tr;
+                    }
+                    headBase = 0;
                     tr.play();
-                    playing = true; started = true;
-                    if (cb != null) cb.onStart();
                 }
+                // Write in small non-blocking slices: a blocking write on a paused/stopped track used to hang
+                // this thread forever, so after one interruption she never made a sound again.
                 int off = 0;
+                long stuckSince = 0;
                 while (off < chunk.length && g == generation) {
-                    int n = tr.write(chunk, off, chunk.length - off, AudioTrack.WRITE_BLOCKING);
-                    if (n <= 0) break;
+                    int n = tr.write(chunk, off, Math.min(2048, chunk.length - off), AudioTrack.WRITE_NON_BLOCKING);
+                    if (n < 0) { dead = true; break; } // track released / dead
+                    if (n == 0) {
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (stuckSince == 0) stuckSince = now;
+                        else if (now - stuckSince > 3000) { // the output never drains: restart it once
+                            try { tr.play(); } catch (Throwable ignored) {}
+                            stuckSince = now;
+                        }
+                        Thread.sleep(4);
+                        continue;
+                    }
+                    stuckSince = 0;
                     off += n;
+                    if (!started) {
+                        started = true; playing = true;
+                        if (cb != null) cb.onStart();
+                    }
                 }
-                frames += chunk.length;
+                frames += off;
             }
-            // wait until the last sample has actually been heard
-            AudioTrack tr = track;
+            // wait until the last sample has actually been heard (with a safety timeout)
+            long deadline = android.os.SystemClock.elapsedRealtime() + 2000 + frames * 1000L / Math.max(1, rate);
             while (g == generation && started && tr != null
-                    && ((tr.getPlaybackHeadPosition() & 0xFFFFFFFFL) - headBase) < frames - rate / 50) {
+                    && (tr.getPlaybackHeadPosition() & 0xFFFFFFFFL) < frames - rate / 50
+                    && android.os.SystemClock.elapsedRealtime() < deadline) {
                 Thread.sleep(15);
             }
         } catch (Throwable e) {
             Log.w(TAG, "playback", e);
+            if (!started) failedHere = true;
         } finally {
-            if (g == generation) {
-                playing = false;
-                if (cb != null) cb.onDone();
-            } else if (started) playing = false;
+            boolean current = g == generation;
+            if (dead && !started) failedHere = true;
+            if (current || started) playing = false;
+            if (tr != null) {
+                synchronized (this) { if (track == tr) track = null; }
+                try { tr.pause(); tr.flush(); } catch (Throwable ignored) {}
+                try { tr.release(); } catch (Throwable ignored) {}
+            }
+            if (current && cb != null) { if (failedHere) cb.onFail(); else cb.onDone(); }
         }
     }
 
-    private AudioTrack ensureTrack(float pitch) {
-        if (track == null) {
+    /** A fresh output for every reply, so no stale buffer, position or paused state can silence her. */
+    private AudioTrack newTrack(float pitch) {
+        try {
             int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT);
-            track = new AudioTrack.Builder()
-                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+            AudioTrack t = new AudioTrack.Builder()
+                    // USAGE_MEDIA plays through the normal media volume on every phone (USAGE_ASSISTANT is silent on some)
+                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
                             .setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(Math.max(min * 2, rate)) // ~0.25 s
+                    .setBufferSizeInBytes(Math.max(min * 2, rate * 4 / 4)) // ~0.25 s
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build();
+            if (t.getState() != AudioTrack.STATE_INITIALIZED) { t.release(); return null; }
+            pitchNow = 1f;
+            if (Math.abs(pitch - 1f) > 0.01f) {
+                try { // time-stretch keeps speed at 1.0 while changing pitch
+                    t.setPlaybackParams(new PlaybackParams().setSpeed(1f).setPitch(Math.max(0.8f, Math.min(1.3f, pitch))));
+                } catch (Throwable ignored) {}
+            }
+            t.setVolume(1f);
+            return t;
+        } catch (Throwable e) {
+            Log.w(TAG, "audio output", e);
+            return null;
         }
-        try {
-            pitchNow = 1f; // time-stretch keeps speed at 1.0 while changing pitch
-            PlaybackParams pp = new PlaybackParams().setSpeed(1f).setPitch(Math.max(0.8f, Math.min(1.3f, pitch)));
-            track.setPlaybackParams(pp);
-        } catch (Throwable ignored) {}
-        return track;
     }
 
     private void appendEnvelope(float[] s) {
@@ -441,7 +489,8 @@ public final class NeuralVoice {
      */
     public float level() {
         AudioTrack tr = track;
-        if (!playing || tr == null) return -1f;
+        // getting ready to speak (model thinking): keep her lips closed instead of flapping silently
+        if (!playing || tr == null) return pending.get() > 0 ? 0f : -1f;
         double frame;
         boolean ok = false;
         try { ok = tr.getTimestamp(ats); } catch (Throwable ignored) {}
@@ -463,6 +512,9 @@ public final class NeuralVoice {
 
     public boolean isSpeaking() { return playing; }
 
+    /** True from the moment a reply is queued until it has finished playing. */
+    public boolean isBusy() { return playing || pending.get() > 0; }
+
     public void stop() {
         generation++;
         stopAudio();
@@ -471,9 +523,11 @@ public final class NeuralVoice {
     private void stopAudio() {
         queue.clear();
         playing = false;
-        AudioTrack tr = track;
+        AudioTrack tr;
+        synchronized (this) { tr = track; track = null; }
         if (tr != null) {
             try { tr.pause(); tr.flush(); } catch (Throwable ignored) {}
+            try { tr.release(); } catch (Throwable ignored) {} // also unblocks the old writer right away
         }
     }
 }

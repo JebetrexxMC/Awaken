@@ -84,6 +84,7 @@ public class AvatarView extends View implements Choreographer.FrameCallback {
     private final Spring angX = new Spring(7), angY = new Spring(7), angZ = new Spring(6), bodyX = new Spring(4),
             bob = new Spring(9), hairX = new Spring(5.5f, 0.35f), hairY = new Spring(6, 0.45f);
     private float mouthX = 0f, mouthV = 0f; // asymmetric spring
+    private float talkBlend = 0f;           // 0 = her painted expression mouth, 1 = the talking mouth rig
     private float lid = 0f;                 // 0 open .. 1 closed
     private double blinkAt = 0, blinkT = -1;
     private boolean doubleBlink = false;
@@ -118,9 +119,10 @@ public class AvatarView extends View implements Choreographer.FrameCallback {
         };
         if (patches == null) {
             try (InputStream in = c.getAssets().open("art/sprites.json")) {
-                byte[] b = new byte[in.available()];
-                int n = in.read(b);
-                patches = new JSONObject(new String(b, 0, n, "UTF-8")).getJSONObject("patches");
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] b = new byte[8192]; int n;
+                while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+                patches = new JSONObject(bo.toString("UTF-8")).getJSONObject("patches");
             } catch (Exception e) { patches = new JSONObject(); }
             for (java.util.Iterator<String> it = patches.keys(); it.hasNext(); ) {
                 String k = it.next();
@@ -347,6 +349,9 @@ public class AvatarView extends View implements Choreographer.FrameCallback {
             mouthV += a * h; mouthX += mouthV * h;
         }
         if (mouthX < 0) { mouthX = 0; mouthV = 0; }
+        // swap between the painted mouth and the talking mouth quickly but smoothly (~70 ms)
+        talkBlend += ((talking ? 1f : 0f) - talkBlend) * (1f - (float) Math.exp(-dt * 16.0));
+        if (!talking && talkBlend < 0.01f) talkBlend = 0f;
         if (mouthX > 1.1f) { mouthX = 1.1f; mouthV = 0; }
 
         // ---- per-frame rig constants ----
@@ -475,17 +480,35 @@ public class AvatarView extends View implements Choreographer.FrameCallback {
         c.drawBitmapMesh(base, COLS, ROWS, meshBody, 0, null, 0, paint);
 
         float m = mouthX, l = lid;
-        // mouth: the open shape grows from the lips' centre and fades in as she opens it
-        if (m > 0.02f) {
-            String k = e + "_talk";
-            Bitmap tp = load(k);
-            int[] xy = patchXY.get(k);
-            if (tp != null && xy != null) {
+        // mouth (v1.6): while she talks, her painted expression mouth is covered with skin first, so only ONE
+        // mouth is ever visible. Before, a half-transparent squashed mouth moved on top of the painted one and
+        // looked like something wriggling inside her mouth. Closed lips fade out as the solid open mouth grows.
+        float tb = talkBlend;
+        if (tb > 0.01f || m > 0.02f) {
+            tb = Math.max(tb, Math.min(1f, m * 4f));
+            Bitmap cover = load(e + "_mouth");
+            int[] cxy = patchXY.get(e + "_mouth");
+            Bitmap tp = load(e + "_talk2");
+            int[] xy = patchXY.get(e + "_talk2");
+            boolean legacy = tp == null || xy == null || cover == null || cxy == null;
+            if (legacy) { tp = load(e + "_talk"); xy = patchXY.get(e + "_talk"); }
+            if (!legacy) {
+                patch(c, cover, cxy[0], cxy[1], cxy[0] + cover.getWidth() * sample, cxy[1] + cover.getHeight() * sample, (int) (255 * a * tb), s);
+                Bitmap lips = load("lips");
+                int[] lxy = patchXY.get("lips");
+                if (lips != null && lxy != null)
+                    patch(c, lips, lxy[0], lxy[1], lxy[0] + lips.getWidth() * sample, lxy[1] + lips.getHeight() * sample,
+                            (int) (255 * a * tb * (1f - smooth(0.06f, 0.3f, m))), s);
+            }
+            if (tp != null && xy != null && m > 0.02f) {
                 float pw = tp.getWidth() * sample, ph = tp.getHeight() * sample;
-                float sy = 0.35f + 0.65f * Math.min(1f, m), sx = 0.9f + 0.1f * Math.min(1f, m);
-                patch(c, tp, MOUTH_X + (xy[0] - MOUTH_X) * sx, MOUTH_Y + (xy[1] - MOUTH_Y) * sy,
-                        MOUTH_X + (xy[0] + pw - MOUTH_X) * sx, MOUTH_Y + (xy[1] + ph - MOUTH_Y) * sy,
-                        (int) (255 * a * smooth(0.02f, 0.38f, m)), s);
+                float mm = Math.min(1f, m);
+                float sy = 0.28f + 0.72f * mm, sx = 0.86f + 0.14f * mm;
+                // the jaw drops: the shape opens mostly downward from the upper lip, like a real mouth
+                float top = xy[1] + ph * 0.25f * (1f - sy);
+                patch(c, tp, MOUTH_X + (xy[0] - MOUTH_X) * sx, top,
+                        MOUTH_X + (xy[0] + pw - MOUTH_X) * sx, top + ph * sy,
+                        (int) (255 * a * (legacy ? smooth(0.02f, 0.38f, m) : smooth(0.02f, 0.14f, m))), s);
             }
         }
         // eyes: the open eye squashes toward the lower lash line over the closed-eye art

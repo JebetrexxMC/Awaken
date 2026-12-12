@@ -75,6 +75,117 @@ public final class MathEngine {
         return null;
     }
 
+    // ---------- conversational arithmetic (v1.6) ----------
+
+    private static final Pattern LEAD = Pattern.compile("^(?:hey|hi|hello|yo|um+|uh+|erm|so|okay|ok|well|oh|awaken|waken|a wake in|awake in"
+            + "|please|pls|plz|can you|could you|would you|will you|can u|tell me|do you know|quick question|i want to know|i wanna know"
+            + "|help me|what(?:'s| is| are| does| do)?|whats|wat|how much(?: is| does| do)?|how many is|calculate|calc|compute|evaluate|eval"
+            + "|work out|figure out|solve|find|answer|math|the answer (?:to|of|for)|the result of|result of)\\b[\\s,:!.]*");
+    private static final Pattern TRAIL = Pattern.compile("[\\s,]*(?<![a-z])(?:equals?(?: to)?|equal to|is equal to|=+|is|are|makes?|gives?|what|please|pls"
+            + "|then|the answer|answer|again|awaken|for me|now|right|huh|exactly|yeah|ok|okay)(?![a-z])[\\s?.!]*$");
+
+    /**
+     * Understands everyday arithmetic the way people say it out loud and answers it directly, so the
+     * chat model can never get it wrong: "1+1", "2+2 equals?", "what's 2 + 2 =", "hey Awaken 7 times 8",
+     * "is 2+2 equal to 4", "sum of 2 and 3", "subtract 3 from 10", "what's 15% of 200", "half of 90".
+     * Returns a reply with an expression tag, or null when it isn't arithmetic.
+     */
+    public static String chat(String input) {
+        if (input == null) return null;
+        String t = prep(input);
+        if (t.isEmpty() || !t.matches(".*\\d.*")) return null;
+
+        // checking an answer: "is 2+2 equal to 4", "2+2=5?", "does 3 times 3 make 9"
+        Matcher m = Pattern.compile("^(?:is|does|do|so)?\\s*(.+?)\\s*(?:=+|equals?(?: to)?|is equal to|equal to|is|makes?|gives?)\\s*(-?[\\d.]+)$").matcher(t);
+        if (m.find()) {
+            String lhs = toExpr(m.group(1));
+            if (lhs != null) {
+                try {
+                    double v = eval(lhs, 0), claim = Double.parseDouble(m.group(2));
+                    String shown = display(m.group(1), lhs) + " = " + fmt(v);
+                    return Math.abs(v - claim) < 1e-9 * Math.max(1, Math.abs(v))
+                            ? "[happy] Yep! " + shown + "."
+                            : "[thinking] Hmm, not quite... " + shown + ", not " + fmt(claim) + ".";
+                } catch (RuntimeException ignored) {}
+            }
+        }
+        String e = toExpr(t);
+        if (e == null) return null;
+        double v;
+        try { v = eval(e, 0); } catch (RuntimeException ex) { return null; }
+        String shown = display(t, e) + " = " + fmt(v);
+        if (Double.isNaN(v) || Double.isInfinite(v)) return "[thinking] Hmm, " + pretty(e) + " doesn't have an answer... you can't divide by zero.";
+        String[] lead = {"", "Easy! ", "Mm, ", "That's ", "Okay, "};
+        String l = lead[(int) (Math.random() * lead.length)];
+        return "[happy] " + l + shown + ".";
+    }
+
+    /** Lower-case, unify symbols, spoken numbers to digits, strip wake words, fillers and "equals?" endings. */
+    static String prep(String input) {
+        String t = input.toLowerCase(Locale.ROOT).trim()
+                .replace("×", "*").replace("✕", "*").replace("·", "*").replace("÷", "/").replace("−", "-").replace("–", "-")
+                .replace("’", "'").replaceAll("[\"“”]", "");
+        t = wordsToDigits(t.replaceAll("([a-z])([?!.,]+)(\\s|$)", "$1 $2$3")).replaceAll("\\s+([?!.,])", "$1");
+        String prev;
+        do {
+            prev = t;
+            t = LEAD.matcher(t).replaceFirst("").trim();
+            t = TRAIL.matcher(t).replaceFirst("").trim();
+            t = t.replaceAll("^[,.!?:\\s]+|[,.!?\\s]+$", "").trim();
+        } while (!t.equals(prev) && !t.isEmpty());
+        return t;
+    }
+
+    /** Turns a spoken arithmetic phrase into an evaluable expression, or null if anything isn't math. */
+    static String toExpr(String s) {
+        Matcher m;
+        String n = "(-?\\d+(?:\\.\\d+)?)";
+        if ((m = Pattern.compile("^(?:the )?sum of " + n + " (?:and|plus|\\+) " + n + "$").matcher(s)).find()) return m.group(1) + "+" + m.group(2);
+        if ((m = Pattern.compile("^add " + n + " (?:and|to|plus|with|\\+) " + n + "$").matcher(s)).find()) return m.group(1) + "+" + m.group(2);
+        if ((m = Pattern.compile("^subtract " + n + " from " + n + "$").matcher(s)).find()) return m.group(2) + "-" + m.group(1);
+        if ((m = Pattern.compile("^take (?:away )?" + n + " from " + n + "$").matcher(s)).find()) return m.group(2) + "-" + m.group(1);
+        if ((m = Pattern.compile("^(?:the )?difference (?:between|of) " + n + " and " + n + "$").matcher(s)).find()) return m.group(1) + "-" + m.group(2);
+        if ((m = Pattern.compile("^(?:the )?product of " + n + " and " + n + "$").matcher(s)).find()) return m.group(1) + "*" + m.group(2);
+        if ((m = Pattern.compile("^multiply " + n + " (?:by|and|with|times) " + n + "$").matcher(s)).find()) return m.group(1) + "*" + m.group(2);
+        if ((m = Pattern.compile("^(?:the )?quotient of " + n + " and " + n + "$").matcher(s)).find()) return m.group(1) + "/" + m.group(2);
+        if ((m = Pattern.compile("^divide " + n + " (?:by|into) " + n + "$").matcher(s)).find()) return m.group(1) + "/" + m.group(2);
+        if ((m = Pattern.compile("^" + n + " ?(?:%|percent|per cent) of " + n + "$").matcher(s)).find()) return m.group(1) + "*" + m.group(2) + "/100";
+        if ((m = Pattern.compile("^half (?:of )?" + n + "$").matcher(s)).find()) return m.group(1) + "/2";
+        if ((m = Pattern.compile("^(?:double|twice) " + n + "$").matcher(s)).find()) return "2*" + m.group(1);
+        if ((m = Pattern.compile("^(?:the )?square of " + n + "$").matcher(s)).find()) return m.group(1) + "^2";
+        String e = s.replaceAll("\\b(?:the )?square root of (\\d+(?:\\.\\d+)?)", "sqrt($1)")
+                .replaceAll("\\b(?:the )?cube root of (\\d+(?:\\.\\d+)?)", "cbrt($1)")
+                .replaceAll("(\\d)\\s+squared\\b", "$1^2").replaceAll("(\\d)\\s+cubed\\b", "$1^3")
+                .replaceAll("\\bto the power of\\b|\\bto the power\\b|\\bto the\\b|\\braised to(?: the power of)?\\b|\\bpower\\b", "^")
+                .replaceAll("\\bmultiplied by\\b|\\btimes\\b|\\bmultiply\\b", "*")
+                .replaceAll("(\\d|\\))\\s*x\\s*(\\d|\\()", "$1*$2").replaceAll("(\\d|\\))\\s*x\\s*(\\d|\\()", "$1*$2")
+                .replaceAll("\\bdivided by\\b|\\bdivide by\\b|\\bover\\b", "/")
+                .replaceAll("\\bplus\\b|\\badd\\b|\\band\\b", "+").replaceAll("\\bminus\\b|\\bless\\b|\\bsubtract\\b", "-")
+                .replaceAll("\\bmod(?:ulo)?\\b", "%").replaceAll("\\bpercent\\b", "%")
+                .replaceAll("\\s+", " ").trim();
+        if (!e.matches(".*[+\\-*/^%]\\s*[\\d(].*|.*(sqrt|cbrt)\\(.*")) return null;      // needs a real operation
+        if (e.matches("^-?\\d+(\\.\\d+)?$")) return null;
+        String letters = e.replaceAll("(sqrt|cbrt|pi)", "");
+        if (letters.matches(".*[a-z].*")) return null;                                  // words left: not arithmetic
+        if (e.matches("^\\d{1,4}-\\d{1,2}(-\\d{1,4})?$") && !s.contains("minus")) return null; // a date like 12-25
+        return e;
+    }
+
+    /** What to show for the question: "15% of 200", "half of 90", "√144", otherwise the tidied expression. */
+    static String display(String said, String e) {
+        Matcher m = Pattern.compile("^(-?[\\d.]+) ?(?:%|percent|per cent) of (-?[\\d.]+)$").matcher(said);
+        if (m.find()) return m.group(1) + "% of " + m.group(2);
+        if ((m = Pattern.compile("^half (?:of )?(-?[\\d.]+)$").matcher(said)).find()) return "half of " + m.group(1);
+        if ((m = Pattern.compile("^(?:double|twice) (-?[\\d.]+)$").matcher(said)).find()) return "double " + m.group(1);
+        return pretty(e).replaceAll("sqrt\\(([^()]*)\\)", "√$1").replaceAll("cbrt\\(([^()]*)\\)", "∛$1");
+    }
+
+    /** "1+1" -> "1 + 1", "7*8" -> "7 × 8", "100/4" -> "100 ÷ 4" (for the bubble; Voice reads symbols as words). */
+    static String pretty(String e) {
+        return e.replaceAll("\\s+", "").replaceAll("(?<=[\\d)])([+*/^%])", " $1 ").replaceAll("(?<=[\\d)])-", " - ")
+                .replace("*", "×").replace("/", "÷").replaceAll("\\s+", " ").trim();
+    }
+
     // ---------- multiplication & spoken math ----------
     private static final String[] ONES = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
             "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
@@ -82,7 +193,7 @@ public final class MathEngine {
 
     /** "two hundred and fifty six" -> "256" inside a sentence. */
     public static String wordsToDigits(String t) {
-        String[] w = t.replace("-", " ").split("\\s+");
+        String[] w = t.replaceAll("(?<=[a-z])-(?=[a-z])", " ").trim().split("\\s+");
         StringBuilder out = new StringBuilder();
         long total = 0, cur = 0; boolean inNum = false;
         for (String x : w) {

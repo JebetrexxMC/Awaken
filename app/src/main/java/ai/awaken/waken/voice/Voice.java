@@ -28,7 +28,12 @@ import java.util.Set;
  * F5-TTS (voice cloning), Sesame CSM (conversational speech) or kokoro-onnx, falling back to Android TTS.
  */
 public class Voice {
-    public interface Listener { void onSpeaking(boolean speaking); default void onWord() {} }
+    public interface Listener {
+        void onSpeaking(boolean speaking);
+        default void onWord() {}
+        /** Sound is really coming out of the speaker now (used to arm interrupt-to-listen). */
+        default void onAudioStart() {}
+    }
 
     private static Voice instance;
     private TextToSpeech tts;
@@ -42,6 +47,9 @@ public class Voice {
     private volatile float[] env;           // loudness envelope of the neural voice, 100 values per second
     private float envAt = 0f;
     private int generation = 0;
+    private final android.media.AudioManager am;
+    private android.media.AudioFocusRequest focus;
+    private volatile String lastEngine = "none";
     private final Runnable wordTick = new Runnable() {
         @Override public void run() {
             if (mp == null) return;
@@ -58,6 +66,7 @@ public class Voice {
     private Voice(Context ctx) {
         app = ctx;
         prefs = ctx.getSharedPreferences("awaken_settings", Context.MODE_PRIVATE);
+        am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         // "Instant" voice start-up: load her voice as soon as the app opens, before Launch is even tapped
         if (prefs.getString("voice_engine", "builtin").equals("builtin")
                 && prefs.getString("voice_preload", "instant").equals("instant")) NeuralVoice.get(ctx).warmUp();
@@ -66,10 +75,14 @@ public class Voice {
             if (ready) {
                 tts.setLanguage(Locale.US);
                 chooseFemaleVoice();
+                try {
+                    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                } catch (Exception ignored) {}
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override public void onStart(String id) { if (listener != null) listener.onSpeaking(true); }
-                    @Override public void onDone(String id) { if (listener != null) listener.onSpeaking(false); }
-                    @Override public void onError(String id) { if (listener != null) listener.onSpeaking(false); }
+                    @Override public void onStart(String id) { if (listener != null) { listener.onSpeaking(true); listener.onAudioStart(); } }
+                    @Override public void onDone(String id) { releaseFocus(); if (listener != null) listener.onSpeaking(false); }
+                    @Override public void onError(String id) { releaseFocus(); if (listener != null) listener.onSpeaking(false); }
                     @Override public void onRangeStart(String id, int start, int end, int frame) { if (listener != null) listener.onWord(); }
                 });
             }
@@ -104,24 +117,40 @@ public class Voice {
         if (text.contains(" Su  Mo  Tu")) text = "Here's the calendar for " + text.split("\n")[0] + ".";
         String server = prefs.getString("companion_url", "").trim();
         String engine = prefs.getString("voice_engine", "builtin");
+        ensureAudible();
         if (engine.equals("builtin")) {
             NeuralVoice nv = NeuralVoice.get(app);
-            // her real voice even right after launch: cached lines play instantly, others wait for the model
-            if (nv.isAvailable()) {
-                String clean = cleanForSpeech(text);
-                if (clean.isEmpty()) return false;
-                generation++;
+            String clean = cleanForSpeech(text);
+            if (clean.isEmpty()) return false;
+            String vk = prefs.getString("neural_voice", "heart");
+            float sp = prefs.getFloat("neural_speed", 1.0f);
+            // her real voice: cached lines play instantly; if the model is still loading and the line isn't
+            // cached, use the phone voice for this one reply instead of making you wait in silence
+            boolean neuralNow = nv.isAvailable() && (nv.isReady() || nv.canSayInstantly(clean, vk, sp) || !ready);
+            if (!nv.isReady() && nv.isAvailable()) nv.warmUp();
+            if (neuralNow) {
+                final int gen = ++generation;
                 stopPlayer();
                 if (tts != null) tts.stop();
+                requestFocus();
+                lastEngine = "neural";
                 if (listener != null) listener.onSpeaking(true);
-                nv.speak(clean, prefs.getString("neural_voice", "heart"), prefs.getFloat("neural_speed", 1.0f), tonePitch(),
+                nv.speak(clean, vk, sp, tonePitch(),
                         new NeuralVoice.Callback() {
-                            @Override public void onStart() {}
-                            @Override public void onDone() { main.post(() -> { if (listener != null) listener.onSpeaking(false); }); }
+                            @Override public void onStart() { main.post(() -> { if (listener != null) listener.onAudioStart(); }); }
+                            @Override public void onDone() { main.post(() -> { releaseFocus(); if (listener != null) listener.onSpeaking(false); }); }
+                            @Override public void onFail() {
+                                // neural voice produced nothing: never stay silent, say it with the phone voice
+                                main.post(() -> {
+                                    if (gen != generation) return;
+                                    if (ready) speakAndroid(clean);
+                                    else { releaseFocus(); if (listener != null) listener.onSpeaking(false); }
+                                });
+                            }
                         });
                 return true;
             }
-            // model failed to load on this phone: fall back to the phone voice
+            // model failed to load on this phone (or is still loading): fall back to the phone voice
         }
         if (!server.isEmpty() && !engine.equals("android") && !engine.equals("builtin")) {
             String clean = cleanForSpeech(text);
@@ -130,18 +159,63 @@ public class Voice {
             return true;
         }
         if (!ready) return false;
-        String clean = text.replaceAll("```[\\s\\S]*?```", " I put the code on screen. ")
-                .replaceAll("https?://\\S+", "")
-                .replaceAll("\\*[^*]{1,40}\\*", "")
-                .replaceAll("\\(Offline encyclopedia:[^)]*\\)", "")
-                .replaceAll("[#*_`>|•]", "")
-                .trim();
+        String clean = cleanForSpeech(text);
         if (clean.isEmpty()) return false;
-        if (clean.length() > 600) clean = clean.substring(0, 600);
-        tts.setPitch(prefs.getFloat("voice_pitch", 1.25f));
-        tts.setSpeechRate(prefs.getFloat("voice_rate", 1.05f));
-        tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "awaken-" + System.nanoTime());
+        generation++;
+        stopPlayer();
+        speakAndroid(clean);
         return true;
+    }
+
+    /** Which voice spoke last: "neural", "phone", "companion" or "none" (shown by Settings > Test her voice). */
+    public String lastEngine() { return lastEngine; }
+
+    /** Busy talking or getting ready to talk. */
+    public boolean isBusy() { return NeuralVoice.get(app).isBusy() || mp != null || (tts != null && ready && tts.isSpeaking()); }
+
+    /** Why she might be silent, in plain words, or null if sound should work. */
+    public String soundProblem() {
+        if (!prefs.getBoolean("voice_on", true)) return "\"Speak replies out loud\" is off in Settings.";
+        if (am == null) return null;
+        try {
+            if (am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)) return "Your media volume is muted.";
+            if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) return "Your media volume is at 0. Turn it up with the volume buttons.";
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /**
+     * Older versions muted media for a moment to hide the mic beep; if the app was closed at the wrong time
+     * the media volume could stay muted and she was silent. Always unmute before she talks.
+     */
+    private void ensureAudible() {
+        if (am == null) return;
+        try {
+            if (am.isStreamMute(android.media.AudioManager.STREAM_MUSIC))
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0);
+            if (prefs.getBoolean("auto_volume", true) && am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) {
+                int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(1, max / 3), 0);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** Ask other apps to duck (music gets quieter) while she talks. */
+    private void requestFocus() {
+        if (am == null) return;
+        try {
+            if (focus == null) focus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setOnAudioFocusChangeListener(f -> {})
+                    .build();
+            am.requestAudioFocus(focus);
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseFocus() {
+        if (am == null || focus == null) return;
+        try { am.abandonAudioFocusRequest(focus); } catch (Exception ignored) {}
     }
 
     /** Loads her voice now (Launch) unless the low-memory option is on, and pre-records common lines. */
@@ -167,8 +241,25 @@ public class Voice {
         }
     }
 
+    /** "2 + 2 = 4" -> "2 plus 2 equals 4", "7 × 8" -> "7 times 8", "√144" -> "the square root of 144". */
+    static String mathToWords(String t) {
+        if (!t.matches("(?s).*\\d\\s*[=+×÷*/^%√∛-].*|(?s).*[√∛]\\s*\\d.*")) return t;
+        boolean eq = t.matches("(?s).*[\\d)]\\s*=\\s*[-\\d(].*");
+        String d = "(?<=[\\d)])\\s*", n = "\\s*(?=[-\\d(√∛])";
+        t = t.replaceAll("√\\s*", "the square root of ").replaceAll("∛\\s*", "the cube root of ")
+                .replaceAll(d + "[×✕]" + n, " times ").replaceAll(d + "÷" + n, " divided by ")
+                .replaceAll(d + "\\^" + n, " to the power of ").replaceAll("(?<=\\d)%", " percent");
+        if (eq) {
+            t = t.replaceAll(d + "\\*" + n, " times ").replaceAll(d + "/" + n, " divided by ")
+                    .replaceAll(d + "\\+" + n, " plus ").replaceAll(d + "-\\s*(?=[\\d(])", " minus ")
+                    .replaceAll(d + "=" + n, " equals ").replaceAll("(?<=\\s|^)-(?=\\d)", "minus ");
+        }
+        return t;
+    }
+
     private static String cleanForSpeech(String text) {
         if (text.contains(" Su  Mo  Tu")) text = "Here's the calendar for " + text.split("\n")[0] + ".";
+        text = mathToWords(text);
         String c = text.replaceAll("```[\\s\\S]*?```", " I put the code on screen. ")
                 .replaceAll("https?://\\S+", "")
                 .replaceAll("\\*[^*]{1,40}\\*", "")
@@ -221,6 +312,8 @@ public class Voice {
             mp.setOnErrorListener((m, w, x) -> { stopPlayer(); if (listener != null) listener.onSpeaking(false); return true; });
             mp.prepare();
             mp.start();
+            lastEngine = "companion";
+            if (listener != null) listener.onAudioStart();
             main.post(wordTick);
         } catch (Exception e) {
             stopPlayer();
@@ -299,6 +392,9 @@ public class Voice {
     }
 
     private void speakAndroid(String clean) {
+        if (tts == null) return;
+        lastEngine = "phone";
+        requestFocus();
         tts.setPitch(prefs.getFloat("voice_pitch", 1.25f));
         tts.setSpeechRate(prefs.getFloat("voice_rate", 1.05f));
         tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "awaken-" + System.nanoTime());

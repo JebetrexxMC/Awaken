@@ -100,6 +100,14 @@ public class OverlayService extends Service {
         voice = Voice.get(this);
         voice.prepare(brain != null ? brain.cacheableLines() : null);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        unmuteMedia(); // v1.5 and older could leave media muted (mic-beep trick), which made her silent
+    }
+
+    private void unmuteMedia() {
+        try {
+            if (audio != null && audio.isStreamMute(AudioManager.STREAM_MUSIC))
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+        } catch (Exception ignored) {}
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -238,6 +246,7 @@ public class OverlayService extends Service {
         voice.setListener(new Voice.Listener() {
             @Override public void onSpeaking(boolean s) { h.post(() -> onVoice(s)); }
             @Override public void onWord() { h.post(() -> { if (avatar != null) avatar.onWord(); }); }
+            @Override public void onAudioStart() { h.post(() -> onAudioStarted()); }
         });
         h.postDelayed(idle, 4 * 60_000L);
     }
@@ -305,6 +314,7 @@ public class OverlayService extends Service {
 
     private void shutdown() {
         running = false;
+        unmuteMedia();
         bargeIn.stop();
         h.removeCallbacksAndMessages(null);
         destroyRecognizer();
@@ -384,11 +394,22 @@ public class OverlayService extends Service {
     private void onVoice(boolean s) {
         speaking = s;
         if (player != null && player.isShowing()) player.duck(s);
-        if (s && canBargeIn()) bargeIn.start(this::interrupted);
-        else if (!s) bargeIn.stop();
+        if (!s) { h.removeCallbacks(armBargeIn); bargeIn.stop(); }
         if (avatar != null) avatar.setTalking(s);
         if (s) stopListening();
         else listenSoon(450);
+    }
+
+    /**
+     * Interrupt-to-listen is armed only after her sound has really started (and a short moment later), so the
+     * mic learns how loud her own voice is in the room. Before, it armed while her voice was still loading,
+     * learned "silence", then heard her own first word as you talking and cut her off: no sound at all.
+     */
+    private final Runnable armBargeIn = () -> { if (speaking && canBargeIn()) bargeIn.start(this::interrupted); };
+
+    private void onAudioStarted() {
+        h.removeCallbacks(armBargeIn);
+        h.postDelayed(armBargeIn, 350);
     }
 
     /** Talk over her and she stops mid-sentence to listen, like a real conversation. */
@@ -476,7 +497,8 @@ public class OverlayService extends Service {
 
     /** The recogniser beeps every time it restarts; mute media for a moment when nothing else is playing. */
     private void silenceBeep() {
-        if (!prefs().getBoolean("silence_beep", true) || audio == null || audio.isMusicActive()) return;
+        // off by default since v1.6: muting media could silence her own voice (she speaks on the media stream)
+        if (!prefs().getBoolean("silence_beep_v2", false) || audio == null || audio.isMusicActive() || speaking || voice.isBusy()) return;
         try {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
             h.postDelayed(() -> { try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {} }, 600);
@@ -580,9 +602,8 @@ public class OverlayService extends Service {
         showBubble(text);
         boolean spoke = speak && voice.speak(text);
         if (!spoke) {
-            // no voice: animate her mouth for a moment so she still looks like she's talking, then keep listening
-            avatar.setTalking(true);
-            h.postDelayed(() -> { if (avatar != null) avatar.setTalking(false); }, Math.min(6000, 400 + text.length() * 45L));
+            // no sound: keep her lips still (a mouth moving with no voice looks wrong); just let you read it
+            avatar.setTalking(false);
             listenSoon(Math.min(6000, 500 + text.length() * 45L));
         }
     }

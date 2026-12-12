@@ -71,6 +71,82 @@
   "shy_talk": [
    490,
    440
+  ],
+  "neutral_mouth": [
+   492,
+   438
+  ],
+  "happy_mouth": [
+   492,
+   438
+  ],
+  "sad_mouth": [
+   492,
+   438
+  ],
+  "surprised_mouth": [
+   492,
+   438
+  ],
+  "thinking_mouth": [
+   492,
+   438
+  ],
+  "sleepy_mouth": [
+   492,
+   438
+  ],
+  "angry_mouth": [
+   492,
+   438
+  ],
+  "gaming_mouth": [
+   492,
+   438
+  ],
+  "shy_mouth": [
+   492,
+   438
+  ],
+  "neutral_talk2": [
+   490,
+   440
+  ],
+  "happy_talk2": [
+   490,
+   440
+  ],
+  "sad_talk2": [
+   490,
+   440
+  ],
+  "surprised_talk2": [
+   490,
+   440
+  ],
+  "thinking_talk2": [
+   490,
+   440
+  ],
+  "sleepy_talk2": [
+   490,
+   440
+  ],
+  "angry_talk2": [
+   490,
+   440
+  ],
+  "gaming_talk2": [
+   490,
+   440
+  ],
+  "shy_talk2": [
+   490,
+   440
+  ],
+  "lips": [
+   492,
+   438
   ]
  }
 }
