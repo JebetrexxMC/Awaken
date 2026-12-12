@@ -32,7 +32,7 @@ import ai.awaken.waken.brain.ModelDownloader;
 
 public class SettingsActivity extends Activity {
     private LinearLayout col;
-    private EditText base, key, model, searx, userName, ghToken, chatKey, repo;
+    private EditText base, key, model, searx, userName, ghToken, chatKey, repo, companion;
     private SharedPreferences p;
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
@@ -157,6 +157,7 @@ public class SettingsActivity extends Activity {
         note("Hands-free: she listens all the time while she's on screen and answers out loud. Just talk. "
                 + "Mute the mic or stop her from the notification. Drag her to move her.");
         check("Hands-free voice chat (always listening)", "hands_free", true);
+        check("Let me interrupt her: when I talk while she's speaking, she stops and listens", "barge_in", true);
         check("Only answer when I say \"Awaken\" (for noisy places)", "wake_word", false);
         check("Hide the mic beep (mutes media for a moment when nothing is playing)", "silence_beep", true);
         check("Stand on the bottom edge of the screen", "stand_on_edge", true);
@@ -166,6 +167,22 @@ public class SettingsActivity extends Activity {
         slider("Voice pitch", "voice_pitch", 0.6f, 2.0f, 1.25f);
         slider("Voice speed", "voice_rate", 0.6f, 1.8f, 1.05f);
         sliderInt("Her height on screen (% of screen)", "overlay_height_pct", 25, 85, 52);
+
+        section("Music & videos");
+        note("Just say it: \"hey Awaken, um, can you play Blinding Lights on Spotify\" or \"play YouTube lofi study\". "
+                + "Also: pause, resume, next, previous, bigger, smaller, close the video. YouTube plays in a floating window "
+                + "you can drag while you use other apps. While something plays she only answers when you say \"Awaken\".");
+        choice("When I just say \"play ...\", use", "music_service", new String[]{"spotify", "youtube"},
+                new String[]{"Spotify app", "YouTube (floating player)"}, "spotify");
+        check("Desktop YouTube in the floating window (full desktop site)", "yt_desktop", false);
+        check("Play on my PC instead (needs the companion server below)", "play_on_pc", false);
+
+        section("Human voice (companion server)");
+        note("For a real human-sounding voice, run server/companion from the GitHub repo on your PC (F5-TTS, Sesame CSM or kokoro) "
+                + "and put its address here. If the server is off she uses the phone voice.");
+        companion = field("Companion server URL, e.g. http://192.168.1.100:8765", p.getString("companion_url", ""), false);
+        choice("Voice engine", "voice_engine", new String[]{"android", "f5", "csm", "kokoro"},
+                new String[]{"Phone voice (offline)", "F5-TTS (cloned voice)", "Sesame CSM (conversational)", "Kokoro (fast)"}, "android");
 
         section("Skills (extensions)");
         TextView skillList = note("Loading skills…");
@@ -195,7 +212,7 @@ public class SettingsActivity extends Activity {
         long code = 0;
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            ver = pi.versionName; code = pi.getLongVersionCode();
+            ver = pi.versionName; code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
         } catch (Exception ignored) {}
         note("Waken " + ver + " (build " + code + ")\nAwaken — your AI companion. Package ai.awaken.waken.\n"
                 + "Offline: personality + emotions, memory, math engine, 241k-article encyclopedia, history atlas (123,000 BC–2010), "
@@ -249,6 +266,7 @@ public class SettingsActivity extends Activity {
                 .putString("online_repo", repo.getText().toString().trim())
                 .putString("gh_token", ghToken.getText().toString().trim())
                 .putString("chat_key", chatKey.getText().toString().trim())
+                .putString("companion_url", companion.getText().toString().trim())
                 .apply();
     }
 
@@ -339,5 +357,19 @@ public class SettingsActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar sb) {}
         });
         col.addView(s);
+    }
+
+    private void choice(String label, String k, String[] values, String[] labels, String def) {
+        note(label);
+        RadioGroup g = new RadioGroup(this);
+        String cur = p.getString(k, def);
+        for (int i = 0; i < values.length; i++) {
+            RadioButton b = new RadioButton(this);
+            b.setText(labels[i]); b.setTextColor(MainActivity.C_TEXT); b.setId(1000 + i);
+            g.addView(b);
+            if (values[i].equals(cur)) b.setChecked(true);
+        }
+        g.setOnCheckedChangeListener((gr, id) -> p.edit().putString(k, values[id - 1000]).apply());
+        col.addView(g);
     }
 }

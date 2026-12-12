@@ -38,7 +38,10 @@ import java.util.Calendar;
 import java.util.Locale;
 
 import ai.awaken.waken.brain.Brain;
+import ai.awaken.waken.tools.MediaCommands;
 import ai.awaken.waken.ui.AvatarView;
+import ai.awaken.waken.ui.FloatingPlayer;
+import ai.awaken.waken.voice.BargeIn;
 import ai.awaken.waken.voice.Voice;
 
 /**
@@ -64,6 +67,9 @@ public class OverlayService extends Service {
     private Voice voice;
     private AudioManager audio;
     private SpeechRecognizer recognizer;
+    private FloatingPlayer player;
+    private final BargeIn bargeIn = new BargeIn();
+    private boolean externalMedia = false; // music/video from another app, sampled while she is quiet
     private int figH, figW;
     private boolean hidden = false, leaving = false, micMuted = false, speaking = false, thinking = false, listeningNow = false;
     private int failStreak = 0;
@@ -268,6 +274,7 @@ public class OverlayService extends Service {
 
     private void shutdown() {
         running = false;
+        bargeIn.stop();
         h.removeCallbacksAndMessages(null);
         destroyRecognizer();
         removeWindows();
@@ -279,6 +286,7 @@ public class OverlayService extends Service {
         if (wm == null) return;
         if (avatar != null) { try { wm.removeView(avatar); } catch (Exception ignored) {} }
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} }
+        if (player != null) { player.close(); player = null; }
         avatar = null; bubble = null;
     }
 
@@ -340,9 +348,32 @@ public class OverlayService extends Service {
     // ------------------------------------------------------------------ voice loop
     private void onVoice(boolean s) {
         speaking = s;
+        if (player != null && player.isShowing()) player.duck(s);
+        if (s && canBargeIn()) bargeIn.start(this::interrupted);
+        else if (!s) bargeIn.stop();
         if (avatar != null) avatar.setTalking(s);
         if (s) stopListening();
         else listenSoon(450);
+    }
+
+    /** Talk over her and she stops mid-sentence to listen, like a real conversation. */
+    private boolean canBargeIn() {
+        // her own voice also counts as "music active", so use the value sampled before she started talking
+        boolean mediaOn = (player != null && player.isPlaying()) || externalMedia;
+        return prefs().getBoolean("barge_in", true) && hasMic() && !micMuted && !hidden && !leaving && handsFree() && !mediaOn;
+    }
+
+    private void interrupted() {
+        if (!speaking || avatar == null) return;
+        voice.stop();
+        speaking = false;
+        avatar.setTalking(false);
+        if (player != null && player.isShowing()) player.duck(false);
+        avatar.setExpression("surprised");
+        String[] l = {"Mm? Go ahead...", "Oh, sorry, you go.", "Hm? I'm listening.", "Oops, go on..."};
+        showBubble(l[(int) (Math.random() * l.length)]);
+        h.postDelayed(() -> { if (avatar != null) avatar.setExpression(brain.emotion.expression()); }, 900);
+        listenSoon(80);
     }
 
     private void listenSoon(long ms) {
@@ -418,7 +449,9 @@ public class OverlayService extends Service {
     }
 
     private boolean addressed(String heard) {
-        if (!prefs().getBoolean("wake_word", false)) return true;
+        // While music or a video is playing she only reacts to her name, so song lyrics don't trigger her.
+        boolean mediaOn = (player != null && player.isPlaying()) || (audio != null && audio.isMusicActive());
+        if (!prefs().getBoolean("wake_word", false) && !mediaOn) return true;
         String l = heard.toLowerCase(Locale.ROOT);
         return l.contains("awaken") || l.contains("a wake in") || l.contains("awake in") || l.contains("waken");
     }
@@ -451,11 +484,63 @@ public class OverlayService extends Service {
         brain.ask(t, r -> {
             thinking = false;
             say(r.text, r.expression, true);
+            if (r.action != null) h.postDelayed(() -> runAction(r.action), r.action.startsWith("control") ? 0 : 1800);
         });
+    }
+
+    // ------------------------------------------------------------------ music & videos
+    private void runAction(String action) {
+        String[] a = action.split("\t", 3);
+        String pc = prefs().getString("companion_url", "").trim();
+        if (prefs().getBoolean("play_on_pc", false) && !pc.isEmpty() && (a[0].equals("spotify") || a[0].equals("youtube")
+                || (a[0].equals("control") && !a[1].matches("bigger|smaller|close")))) {
+            final String path = a[0].equals("spotify") ? "/media/spotify/play" : a[0].equals("youtube") ? "/media/youtube/play" : "/media/control";
+            final String body = a[0].equals("control") ? "{\"verb\":" + org.json.JSONObject.quote(a[1]) + "}"
+                    : "{\"q\":" + org.json.JSONObject.quote(a[0].equals("youtube") && a.length > 2 ? a[2] : a[1]) + "}";
+            new Thread(() -> {
+                try { ai.awaken.waken.tools.Http.post(pc.replaceAll("/+$", "") + path, null, body, 30000); }
+                catch (Exception e) { h.post(() -> say("Hmm, your PC isn't answering... is the companion server running?", "sad", true)); }
+            }).start();
+            return;
+        }
+        switch (a[0]) {
+            case "spotify":
+                if (!MediaCommands.playOnSpotify(this, a[1])) {
+                    MediaCommands.openUrl(this, "https://open.spotify.com/search/" + android.net.Uri.encode(a[1]), null);
+                }
+                break;
+            case "youtube":
+                if (player == null) player = new FloatingPlayer(this, wm, new FloatingPlayer.Listener() {
+                    @Override public void onEnded() {
+                        if (avatar != null && !speaking && !thinking) say(pickEnd(), "happy", true);
+                    }
+                    @Override public void onClosed() { listenSoon(400); }
+                });
+                try { player.play(a[1], a.length > 2 ? a[2] : "YouTube", prefs().getBoolean("yt_desktop", false)); }
+                catch (Exception e) { MediaCommands.openUrl(this, "https://www.youtube.com/watch?v=" + a[1], "com.google.android.youtube"); }
+                break;
+            case "control":
+                boolean video = player != null && player.isShowing();
+                switch (a[1]) {
+                    case "close": if (video) player.close(); else MediaCommands.mediaKey(this, "pause"); break;
+                    case "pause": if (video) player.pause(); else MediaCommands.mediaKey(this, "pause"); break;
+                    case "resume": if (video) player.resume(); else MediaCommands.mediaKey(this, "resume"); break;
+                    case "bigger": if (video) player.bigger(); break;
+                    case "smaller": if (video) player.smaller(); break;
+                    default: if (!video) MediaCommands.mediaKey(this, a[1]); break;
+                }
+                break;
+        }
+    }
+
+    private String pickEnd() {
+        String[] s = {"That was nice... want me to play something else?", "Aww, it ended. Another one?", "Hehe, I liked that. What next?"};
+        return s[(int) (Math.random() * s.length)];
     }
 
     private void say(String text, String expr, boolean speak) {
         if (avatar == null) return;
+        if (!speaking) externalMedia = audio != null && audio.isMusicActive();
         if (expr != null) avatar.setExpression(expr);
         showBubble(text);
         boolean spoke = speak && voice.speak(text);
@@ -481,6 +566,7 @@ public class OverlayService extends Service {
 
     @Override public void onDestroy() {
         running = false;
+        bargeIn.stop();
         h.removeCallbacksAndMessages(null);
         destroyRecognizer();
         removeWindows();

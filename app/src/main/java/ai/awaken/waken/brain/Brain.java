@@ -36,6 +36,7 @@ public class Brain {
         public String text;        // display text (emotion tag removed)
         public String expression;  // sprite name
         public String engine;      // which brain answered
+        public String action;      // optional thing for the overlay to do (media playback)
         public Reply(String t, String e, String en) { text = t; expression = e; engine = en; }
     }
 
@@ -131,6 +132,10 @@ public class Brain {
         // ---- who she is (always answered by her own identity, never by a search) ----
         String me = identity(lower, name);
         if (me != null) return finish(me, "persona");
+
+        // ---- music & videos: "um, can you play <song> on Spotify" / "play YouTube <anything>" ----
+        Reply media = media(text);
+        if (media != null) return media;
 
         // ---- skills (JavaScript extensions) ----
         String skill = skills.dispatch(text, name);
@@ -237,6 +242,58 @@ public class Brain {
             } catch (Throwable ignored) {}
         }
         return finish(offline(text, lower, direct, webSummary, wikiTopic, learned, name), "offline");
+    }
+
+    private Reply media(String text) {
+        ai.awaken.waken.tools.MediaCommands.Cmd c = ai.awaken.waken.tools.MediaCommands.parse(text);
+        if (c == null) return null;
+        Reply r;
+        if (c.kind.equals("control")) {
+            String line;
+            switch (c.arg) {
+                case "pause": line = pick("[neutral] Okay, paused.", "[neutral] Paused. Tell me when you want it back.", "[happy] Mhm, pausing it."); break;
+                case "resume": line = pick("[happy] Okay, back on.", "[happy] Resuming!", "[happy] Here we go again."); break;
+                case "next": line = pick("[happy] Skipping~", "[neutral] Next one.", "[happy] Okay, next."); break;
+                case "prev": line = pick("[neutral] Going back.", "[happy] The last one again? Sure."); break;
+                case "close": line = pick("[neutral] Okay, closing the video.", "[happy] Done, video's gone."); break;
+                case "bigger": line = pick("[happy] Bigger, got it.", "[happy] There, bigger."); break;
+                default: line = pick("[neutral] Smaller, okay.", "[happy] Made it tiny."); break;
+            }
+            r = finish(line, "media");
+            r.action = "control\t" + c.arg;
+            return r;
+        }
+        String service = c.kind;
+        if (service.equals("play")) {
+            service = prefs().getString("music_service", "spotify");
+            if (service.equals("spotify") && !ai.awaken.waken.tools.MediaCommands.spotifyInstalled(ctx)) service = "youtube";
+        }
+        if (service.equals("spotify")) {
+            if (!ai.awaken.waken.tools.MediaCommands.spotifyInstalled(ctx)) {
+                service = "youtube";
+            } else {
+                r = finish(pick("[happy] Ooh, good pick. Putting on " + c.arg + " on Spotify.",
+                        "[happy] Okay okay, " + c.arg + " coming right up on Spotify.",
+                        "[gaming] Hehe, " + c.arg + "? Nice taste. Playing it on Spotify.",
+                        "[happy] Mm, " + c.arg + "... yeah, I like that one too. Spotify, here we go."), "spotify");
+                r.action = "spotify\t" + c.arg;
+                return r;
+            }
+        }
+        try {
+            ai.awaken.waken.tools.MediaCommands.Video v = ai.awaken.waken.tools.MediaCommands.searchYouTube(c.arg);
+            if (v == null) return finish(pick("[sad] Hmm, I couldn't find " + c.arg + " on YouTube... say it a different way?",
+                    "[thinking] Wait, nothing came up for " + c.arg + ". Can you spell it out for me?"), "youtube");
+            String t = v.title.length() > 70 ? v.title.substring(0, 70) + "..." : v.title;
+            r = finish(pick("[happy] Found it. Playing " + t + " on YouTube.",
+                    "[happy] Okay, here's " + t + ". I'll keep it floating so you can still use your phone.",
+                    "[surprised] Oh, this one looks good. " + t + ", playing now.",
+                    "[happy] Um, I think this is it: " + t + ". Enjoy~"), "youtube");
+            r.action = "youtube\t" + v.id + "\t" + v.title;
+            return r;
+        } catch (Exception e) {
+            return finish("[sad] I can't reach YouTube right now... is your internet on?", "youtube");
+        }
     }
 
     private static String shortErr(Exception e) {

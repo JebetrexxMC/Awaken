@@ -1,0 +1,8 @@
+# Optional extras for the companion server (install what you need)
+# Human voice
+f5-tts>=1.0              # github.com/JebetrexxMC/F5-TTS  (put a 5-15 s clip of the voice in data/awaken_ref.wav + its transcript in data/awaken_ref.txt)
+# Sesame CSM: git clone https://github.com/JebetrexxMC/csm && pip install -r csm/requirements.txt  (needs Hugging Face access to sesame/csm-1b, GPU recommended)
+# Music & videos on the PC
+yt-dlp>=2024.1
+pywhatkit>=5.4
+spotipy>=2.23

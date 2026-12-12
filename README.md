@@ -14,6 +14,21 @@ Awaken is an anime-girl AI companion for Android, inspired by riko_project and A
 - **Settings:** her (your name, voice, size, idle chatter), brain mode, API presets, on-device model download, Online (24/7), skills, About her / Memories / History Atlas, and **About & version** with an update check.
 - **Sharing:** send text from any app to Waken and she answers it in the overlay.
 
+## Music, videos and talking like a real conversation (v1.3)
+
+- Spotify: "hey Awaken, um, can you play Blinding Lights on Spotify" - she searches it in the Spotify app and it starts playing.
+  "Play <anything>" uses your default service (Settings > Music & videos).
+- YouTube: "play YouTube how to cook adobo" / "watch cat videos" - she finds it (no API key) and plays it in a floating
+  window on top of every app, so you can keep multitasking. Drag it by its title bar; buttons: smaller, bigger,
+  PC (desktop YouTube site) / M (mobile), open in the YouTube app, close.
+- Say "pause", "resume", "next", "previous", "bigger", "smaller", "close the video". While something plays she only
+  reacts when you say "Awaken", so song lyrics don't trigger her, and she turns the video down while she talks.
+- Interrupt her: talk while she's speaking and she stops mid-sentence and listens (echo-cancelled mic; Settings toggle).
+- Human voice: run `server/companion` on your PC and pick F5-TTS (voice cloning), Sesame CSM (conversational) or
+  Kokoro in Settings > Human voice. Falls back to the phone voice when the PC is off.
+- "Play on my PC": sends the same commands to the companion server, which plays YouTube in the PC browser
+  (PyWhatKit / yt-dlp) and Spotify on your active device (spotipy, Premium needed).
+
 ## Offline (no internet needed)
 - Personality and emotion engine (valence, arousal, affection), with long-term memory of facts about you ("remember…", "forget…").
 - **Math engine:** expressions, equations and quadratics, derivatives, integrals, primes, gcd/lcm, and percentages.
