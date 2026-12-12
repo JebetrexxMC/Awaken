@@ -146,7 +146,8 @@ def think(msg):
     except Exception as e:
         LAST["error"] = str(e)[:400]
         log("model error", e)
-        return "[sad] My online brain hit a snag just now — try again in a minute, or I can answer offline."
+        return ("[sad] My online brain hit a snag just now — try again in a minute, or I can answer offline. "
+                f"(details: {str(e)[:160]})")
 
 
 LAST = {}
