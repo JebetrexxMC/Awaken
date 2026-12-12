@@ -138,20 +138,25 @@ def think(msg):
             sys_prompt += f"\nWeb results:\n{web}"
     body = {"model": MODEL, "temperature": 0.85, "max_tokens": 700,
             "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}]}
-    try:
-        r = requests.post("https://models.github.ai/inference/chat/completions", json=body, timeout=90,
-                          headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json",
-                                   "Content-Type": "application/json", **UA})
-        if r.status_code >= 400:
-            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
-        out = r.json()["choices"][0]["message"]["content"].strip()
-        LAST.pop("error", None)
-        return out if out.startswith("[") else "[neutral] " + out
-    except Exception as e:
-        LAST["error"] = str(e)[:400]
-        log("model error", e)
-        return ("[sad] My online brain hit a snag just now — try again in a minute, or I can answer offline. "
-                f"(details: {str(e)[:160]})")
+    errors = []
+    # GitHub Models: current endpoint first, then the legacy endpoint of the same service.
+    for url, model in (("https://models.github.ai/inference/chat/completions", MODEL),
+                       ("https://models.inference.ai.azure.com/chat/completions", MODEL.split("/")[-1])):
+        try:
+            r = requests.post(url, json={**body, "model": model}, timeout=90, allow_redirects=False,
+                              headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json",
+                                       "Accept": "application/json", **UA})
+            if r.status_code >= 300 or "json" not in r.headers.get("content-type", ""):
+                raise RuntimeError(f"HTTP {r.status_code} {r.headers.get('content-type','')} {r.text[:200]!r}")
+            out = r.json()["choices"][0]["message"]["content"].strip()
+            LAST.pop("error", None)
+            return out if out.startswith("[") else "[neutral] " + out
+        except Exception as e:
+            errors.append(f"{url.split('/')[2]}: {e}")
+            log("model error", url, e)
+    LAST["error"] = " | ".join(errors)[:500]
+    return ("[sad] My online brain hit a snag just now — try again in a minute, or I can answer offline. "
+            f"(details: {LAST['error'][:300]})")
 
 
 LAST = {}
