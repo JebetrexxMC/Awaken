@@ -62,8 +62,11 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - name: Checkout (sha256 repo — actions/checkout only supports sha1)
         if: steps.guard.outputs.run == 'true'
+        run: |
+          git clone -q --depth 50 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+          git log -1 --oneline
 
       - uses: actions/setup-python@v5
         if: steps.guard.outputs.run == 'true'
