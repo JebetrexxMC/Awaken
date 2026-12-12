@@ -52,6 +52,18 @@ public final class NeuralVoice {
 
     private final Context app;
     private final ExecutorService gen = Executors.newSingleThreadExecutor();
+    private final ExecutorService loader = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "awaken-voice-load");
+        t.setPriority(Thread.MAX_PRIORITY);
+        return t;
+    });
+    private final java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile List<String> precacheLines = new ArrayList<>();
+    private volatile String precacheVoice = "heart";
+    private volatile float precacheSpeed = 1.0f;
+    private final android.media.AudioTimestamp ats = new android.media.AudioTimestamp();
+    private long loadMs = -1;
+    private final Object genLock = new Object();
     private final ExecutorService play = Executors.newSingleThreadExecutor();
     private volatile LinkedBlockingQueue<float[]> queue = new LinkedBlockingQueue<>();
     private static final float[] END = new float[0];
@@ -67,6 +79,7 @@ public final class NeuralVoice {
     private int envLen = 0;
     private volatile boolean playing = false;
     private volatile long headBase = 0;
+    private volatile float pitchNow = 1f;
 
     public static synchronized NeuralVoice get(Context c) {
         if (instance == null) instance = new NeuralVoice(c.getApplicationContext());
@@ -76,13 +89,112 @@ public final class NeuralVoice {
     private NeuralVoice(Context c) { app = c; }
 
     public boolean isReady() { return tts != null; }
+    public boolean isLoading() { return loading; }
+    public long loadMillis() { return loadMs; }
+
+    /** Frees the model (about 300 MB of RAM). Used by the low-memory voice option. */
+    public synchronized void release() {
+        if (pending.get() > 0) return;
+        stop();
+        OfflineTts t = tts;
+        tts = null;
+        if (t != null) gen.execute(() -> { synchronized (genLock) { try { t.release(); } catch (Throwable ignored) {} } });
+    }
+
+    // ------------------------------------------------------------------ instant-start phrase cache
+
+    /**
+     * Lines she says a lot (greetings, goodbyes, quick replies). They're synthesised in the background
+     * once the model is idle and stored on disk, so next launch she can say them instantly, even
+     * before the model has finished loading.
+     */
+    public void setPrecache(List<String> lines, String voice, float speed) {
+        precacheLines = new ArrayList<>(lines);
+        precacheVoice = voice; precacheSpeed = speed;
+        if (tts != null) gen.execute(this::precacheStep);
+    }
+
+    private void precacheStep() {
+        OfflineTts t = tts;
+        if (t == null) return;
+        int sid = sidFor(precacheVoice);
+        for (String line : precacheLines) {
+            for (String[] p : phrases(humanize(line))) {
+                if (pending.get() > 0) { // she needs to talk now: pause precaching
+                    new Thread(() -> { try { Thread.sleep(2500); } catch (InterruptedException ignored) {} gen.execute(this::precacheStep); }).start();
+                    return;
+                }
+                File f = cacheFile(sid, precacheSpeed, p[0]);
+                if (f.exists()) continue;
+                try {
+                    GeneratedAudio a;
+                    synchronized (genLock) { a = t.generate(p[0], sid, precacheSpeed); }
+                    if (a.getSamples() != null && a.getSamples().length > 0) writeCache(f, a.getSamples());
+                } catch (Throwable e) { return; }
+            }
+        }
+        trimCache();
+    }
+
+    private File cacheDir() { return new File(app.getFilesDir(), "voicecache"); }
+
+    private File cacheFile(int sid, float speed, String text) {
+        String k = sid + "|" + Math.round(speed * 100) + "|" + text.trim().toLowerCase(java.util.Locale.ROOT);
+        String h;
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest(k.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 10; i++) sb.append(String.format("%02x", d[i]));
+            h = sb.toString();
+        } catch (Exception e) { h = Integer.toHexString(k.hashCode()); }
+        return new File(cacheDir(), h + ".pcm");
+    }
+
+    private static void writeCache(File f, float[] s) {
+        File d = f.getParentFile();
+        if (d != null && !d.exists() && !d.mkdirs()) return;
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(s.length * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (float v : s) bb.putShort((short) Math.max(-32768, Math.min(32767, Math.round(v * 32767f))));
+        File tmp = new File(f.getPath() + ".tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(bb.array()); }
+        catch (Exception e) { return; }
+        if (!tmp.renameTo(f)) Log.w(TAG, "cache rename failed");
+    }
+
+    private static float[] readCache(File f) {
+        if (!f.exists()) return null;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int off = 0, n;
+            while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+            java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(b, 0, off).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            float[] s = new float[off / 2];
+            for (int i = 0; i < s.length; i++) s[i] = bb.getShort() / 32767f;
+            if (!f.setLastModified(System.currentTimeMillis())) Log.v(TAG, "touch");
+            return s;
+        } catch (Exception e) { return null; }
+    }
+
+    private void trimCache() {
+        File[] fs = cacheDir().listFiles();
+        if (fs == null) return;
+        java.util.Arrays.sort(fs, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        long total = 0;
+        for (File f : fs) { total += f.length(); if (total > 40L * 1024 * 1024 && !f.delete()) Log.v(TAG, "keep"); }
+    }
+
+    private static int sidFor(String key) {
+        for (int i = 0; i < VOICE_KEYS.length; i++) if (VOICE_KEYS[i].equals(key)) return VOICE_IDS[i];
+        return 3;
+    }
     public boolean isAvailable() { return !failed; }
 
     /** Loads the model in the background (a few seconds, once). */
     public synchronized void warmUp() {
         if (tts != null || loading || failed) return;
         loading = true;
-        gen.execute(() -> {
+        loader.execute(() -> {
+            long t0 = android.os.SystemClock.elapsedRealtime();
             try {
                 AssetManager am = app.getAssets();
                 String[] probe = am.list("tts");
@@ -105,7 +217,11 @@ public final class NeuralVoice {
                 cfg.setMaxNumSentences(1);
                 tts = new OfflineTts(am, cfg);
                 rate = tts.sampleRate();
-                Log.i(TAG, "neural voice ready, " + tts.numSpeakers() + " speakers @" + rate);
+                // first inference is the slowest (kernel setup); do it now so her first real line is fast
+                try { synchronized (genLock) { tts.generate("Hi.", 3, 1.0f); } } catch (Throwable ignored) {}
+                loadMs = android.os.SystemClock.elapsedRealtime() - t0;
+                Log.i(TAG, "neural voice ready in " + loadMs + " ms, " + tts.numSpeakers() + " speakers @" + rate);
+                gen.execute(this::precacheStep);
             } catch (Throwable t) {
                 failed = true;
                 Log.w(TAG, "neural voice unavailable, using phone voice", t);
@@ -155,6 +271,10 @@ public final class NeuralVoice {
                 out.add(new String[]{s.substring(0, cut + 1).trim(), "160"});
                 s = s.substring(cut + 1).trim();
             }
+            if (out.isEmpty() && s.length() > 48) { // keep the first phrase short so she starts talking sooner
+                int cut = s.indexOf(", ");
+                if (cut >= 12 && cut <= 60) { out.add(new String[]{s.substring(0, cut + 1).trim(), "150"}); s = s.substring(cut + 1).trim(); }
+            }
             int pause = s.endsWith("...") || s.endsWith("…") ? 420 : s.endsWith("?") ? 330 : s.endsWith("!") ? 280 : s.endsWith(".") ? 300 : 180;
             out.add(new String[]{s, String.valueOf(pause)});
         }
@@ -176,33 +296,49 @@ public final class NeuralVoice {
                 .trim();
     }
 
+    /** True if every phrase of this text is already cached (she can say it with no model loaded). */
+    public boolean canSayInstantly(String text, String voiceKey, float speed) {
+        int sid = sidFor(voiceKey);
+        for (String[] p : phrases(humanize(text))) if (!cacheFile(sid, speed, p[0]).exists()) return false;
+        return true;
+    }
+
     public void speak(String text, String voiceKey, float speed, float pitch, Callback cb) {
         final int g = ++generation;
         stopAudio();
-        int sid = 3;
-        for (int i = 0; i < VOICE_KEYS.length; i++) if (VOICE_KEYS[i].equals(voiceKey)) sid = VOICE_IDS[i];
-        final int speaker = sid;
+        final int speaker = sidFor(voiceKey);
         synchronized (envLock) { envLen = 0; }
         final List<String[]> parts = phrases(humanize(text));
         final LinkedBlockingQueue<float[]> q = new LinkedBlockingQueue<>();
         queue = q;
+        pending.incrementAndGet();
         play.execute(() -> playLoop(g, q, pitch, cb));
-        gen.execute(() -> {
-            OfflineTts t = tts;
+        Runnable job = () -> {
             try {
                 for (String[] p : parts) {
-                    if (g != generation || t == null) break;
-                    // people don't speak at a perfectly constant pace
-                    float sp = speed * (0.96f + rnd.nextFloat() * 0.08f);
-                    if (p[0].endsWith("?")) sp *= 1.02f;
-                    GeneratedAudio a = t.generate(p[0], speaker, sp);
                     if (g != generation) break;
-                    float[] s = a.getSamples();
-                    if (s == null || s.length == 0) continue;
+                    File cf = cacheFile(speaker, speed, p[0]);
+                    float[] s = readCache(cf);
+                    if (s == null) {
+                        // not cached: wait for the model if it's still loading (a few seconds at most)
+                        long until = android.os.SystemClock.elapsedRealtime() + 20000;
+                        if (tts == null && !loading && !failed) warmUp();
+                        while (tts == null && !failed && g == generation && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(40);
+                        OfflineTts t = tts;
+                        if (t == null || g != generation) break;
+                        // people don't speak at a perfectly constant pace
+                        float sp = speed * (0.96f + rnd.nextFloat() * 0.08f);
+                        if (p[0].endsWith("?")) sp *= 1.02f;
+                        GeneratedAudio a;
+                        synchronized (genLock) { a = t.generate(p[0], speaker, sp); }
+                        if (g != generation) break;
+                        s = a.getSamples();
+                        if (s == null || s.length == 0) continue;
+                        if (p[0].length() <= 90) { final float[] keep = s; final File f = cf; new Thread(() -> writeCache(f, keep)).start(); }
+                    }
                     int pauseMs = Integer.parseInt(p[1]) + rnd.nextInt(80);
                     float[] withPause = new float[s.length + rate * pauseMs / 1000];
                     System.arraycopy(s, 0, withPause, 0, s.length);
-                    // gentle 5 ms fades so there are no clicks between phrases
                     int f = Math.min(s.length / 2, rate / 200);
                     for (int i = 0; i < f; i++) { float k = i / (float) f; withPause[i] *= k; withPause[s.length - 1 - i] *= k; }
                     appendEnvelope(withPause);
@@ -211,9 +347,13 @@ public final class NeuralVoice {
             } catch (Throwable e) {
                 Log.w(TAG, "speak failed", e);
             } finally {
+                pending.decrementAndGet();
                 try { q.put(END); } catch (InterruptedException ignored) {}
             }
-        });
+        };
+        // cached lines don't need the model thread, so they start instantly even while it's busy
+        if (tts == null || canSayInstantly(text, voiceKey, speed)) new Thread(job, "awaken-say").start();
+        else gen.execute(job);
     }
 
     private void playLoop(int g, LinkedBlockingQueue<float[]> queue, float pitch, Callback cb) {
@@ -268,6 +408,7 @@ public final class NeuralVoice {
                     .build();
         }
         try {
+            pitchNow = 1f; // time-stretch keeps speed at 1.0 while changing pitch
             PlaybackParams pp = new PlaybackParams().setSpeed(1f).setPitch(Math.max(0.8f, Math.min(1.3f, pitch)));
             track.setPlaybackParams(pp);
         } catch (Throwable ignored) {}
@@ -293,14 +434,29 @@ public final class NeuralVoice {
         }
     }
 
-    /** Mouth openness for the avatar right now (0..1), or -1 if she isn't speaking with this voice. */
+    /**
+     * Mouth openness for the avatar right now (0..1), or -1 if she isn't speaking with this voice.
+     * Uses the audio hardware's timestamp (what the speaker is playing this instant, including output
+     * latency) and interpolates between 10 ms envelope samples, so lips stay in sync at 120 fps.
+     */
     public float level() {
         AudioTrack tr = track;
         if (!playing || tr == null) return -1f;
-        long head = (tr.getPlaybackHeadPosition() & 0xFFFFFFFFL) - headBase;
-        int i = (int) (head / (rate / 100)) + 3; // ~30 ms lead: lips move just before the sound, like people
+        double frame;
+        boolean ok = false;
+        try { ok = tr.getTimestamp(ats); } catch (Throwable ignored) {}
+        if (ok && ats.nanoTime > 0) {
+            frame = ats.framePosition + (System.nanoTime() - ats.nanoTime) * (double) rate / 1e9 * Math.max(0.5f, pitchNow);
+        } else {
+            frame = (tr.getPlaybackHeadPosition() & 0xFFFFFFFFL);
+        }
+        frame -= headBase;
+        double pos = frame / (rate / 100.0) + 2.0; // ~20 ms lead: lips move just before the sound, like people
+        if (pos < 0) return 0f;
+        int i = (int) pos;
+        float fr = (float) (pos - i);
         synchronized (envLock) {
-            if (i < 0) return 0f;
+            if (i + 1 < envLen) return env[i] + (env[i + 1] - env[i]) * fr;
             return i < envLen ? env[i] : 0f;
         }
     }

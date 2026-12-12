@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         brain = Brain.get(this);
         voice = Voice.get(this);
+        if (getSharedPreferences("awaken_settings", MODE_PRIVATE).getString("voice_preload", "instant").equals("instant"))
+            voice.prepare(brain.cacheableLines());
         heroH = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
         setContentView(build());
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

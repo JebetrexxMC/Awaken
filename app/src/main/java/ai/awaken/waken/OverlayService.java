@@ -98,6 +98,7 @@ public class OverlayService extends Service {
         super.onCreate();
         brain = Brain.get(this);
         voice = Voice.get(this);
+        voice.prepare(brain != null ? brain.cacheableLines() : null);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
     }
 
@@ -162,8 +163,23 @@ public class OverlayService extends Service {
             android.view.Display d = ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplay(android.view.Display.DEFAULT_DISPLAY);
             float best = d.getRefreshRate();
             for (android.view.Display.Mode m : d.getSupportedModes()) best = Math.max(best, m.getRefreshRate());
-            return "30".equals(prefs().getString("anim_fps", "0")) ? 0f : best;
+            String cap = prefs().getString("anim_fps", "0");
+            return cap.equals("30") || cap.equals("60") ? 0f : best;
         } catch (Exception e) { return 0f; }
+    }
+
+    /** Display mode with the highest refresh rate at the current resolution (0 = leave it to the system). */
+    private int maxRefreshModeId() {
+        try {
+            String cap = prefs().getString("anim_fps", "0");
+            if (cap.equals("60") || cap.equals("30")) return 0;
+            android.view.Display d = ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplay(android.view.Display.DEFAULT_DISPLAY);
+            android.view.Display.Mode cur = d.getMode(), best = cur;
+            for (android.view.Display.Mode m : d.getSupportedModes())
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            return best.getModeId();
+        } catch (Exception e) { return 0; }
     }
 
     private void createOverlay() {
@@ -179,6 +195,7 @@ public class OverlayService extends Service {
         avatar.setExpression(startExpression());
         avatar.setLevelSource(() -> voice != null ? voice.mouthLevel() : -1f);
         avatar.setMaxFps(Integer.parseInt(prefs().getString("anim_fps", "0")));
+        avatar.setShowFps(prefs().getBoolean("show_fps", false));
         lp = new WindowManager.LayoutParams(figW, figH,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -186,6 +203,8 @@ public class OverlayService extends Service {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.BOTTOM | Gravity.START;
         lp.preferredRefreshRate = maxRefreshRate(); // run her animation at the screen's top rate (60/90/120 Hz)
+        int mode = maxRefreshModeId();
+        if (mode != 0) lp.preferredDisplayModeId = mode;
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         lp.x = clampX(prefs().getInt("overlay_px", dm.widthPixels - figW + figW / 8));
         lp.y = prefs().getBoolean("stand_on_edge", true) ? edgeY() : prefs().getInt("overlay_py", 0);
@@ -587,6 +606,7 @@ public class OverlayService extends Service {
         h.removeCallbacksAndMessages(null);
         destroyRecognizer();
         removeWindows();
+        if (voice != null) voice.releaseIfLowMemory();
         super.onDestroy();
     }
 }

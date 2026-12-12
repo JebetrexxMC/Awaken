@@ -442,18 +442,39 @@ public class Brain {
         return null;
     }
 
-    public String greeting() {
+    private String[][] greetingSets() {
         String n = userName();
         String c = n == null ? "" : ", " + n;
-        int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        if (hr >= 23 || hr < 5) return pick("*yawn* Oh... you're still up" + c + "? Okay, I'm here.", "Mm... late night again" + c + "? I'll keep you company.");
-        if (hr < 12) return pick("Good morning" + c + "! Did you sleep okay?", "Morning" + c + "! I'm here. Just talk to me anytime.");
-        if (hr < 18) return pick("Hey" + c + "! I'm here. Just talk to me, I'm listening.", "Oh, hi" + c + "! What are we doing today?");
-        return pick("Good evening" + c + "! How was your day?", "Hey" + c + ", I'm here. Long day?");
+        return new String[][]{
+                {"*yawn* Oh... you're still up" + c + "? Okay, I'm here.", "Mm... late night again" + c + "? I'll keep you company."},
+                {"Good morning" + c + "! Did you sleep okay?", "Morning" + c + "! I'm here. Just talk to me anytime."},
+                {"Hey" + c + "! I'm here. Just talk to me, I'm listening.", "Oh, hi" + c + "! What are we doing today?"},
+                {"Good evening" + c + "! How was your day?", "Hey" + c + ", I'm here. Long day?"}};
     }
 
-    public String goodbye() {
-        return pick("Okay, bye bye! Call me anytime, okay?", "Aww, leaving already? ...Okay. See you later!", "Bye! I'll miss you a little. Hehe.");
+    private static final String[] GOODBYES = {"Okay, bye bye! Call me anytime, okay?", "Aww, leaving already? ...Okay. See you later!", "Bye! I'll miss you a little. Hehe."};
+
+    public String greeting() {
+        int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        String[][] g = greetingSets();
+        String[] set = hr >= 23 || hr < 5 ? g[0] : hr < 12 ? g[1] : hr < 18 ? g[2] : g[3];
+        return pick(set[0], set[1]);
+    }
+
+    public String goodbye() { return pick(GOODBYES[0], GOODBYES[1], GOODBYES[2]); }
+
+    /** Lines worth pre-recording in her voice so she can say them instantly right after launch. */
+    public java.util.List<String> cacheableLines() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        String[][] g = greetingSets();
+        int now = hr >= 23 || hr < 5 ? 0 : hr < 12 ? 1 : hr < 18 ? 2 : 3;
+        // the greeting for right now first, then the next part of the day, then the rest
+        for (int k = 0; k < 4; k++) java.util.Collections.addAll(out, g[(now + k) % 4]);
+        java.util.Collections.addAll(out, GOODBYES);
+        java.util.Collections.addAll(out, "Hmm?", "Yeah?", "Okay!", "Mm-hm.", "Oh, sorry. Go ahead.", "Hmm, let me think...",
+                "Okay, playing it now.", "Wait, what was that?", "Hehe.", "I'm here.");
+        return out;
     }
 
     /** Short line Awaken says on her own while standing on the screen. */

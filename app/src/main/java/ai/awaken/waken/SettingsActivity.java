@@ -162,8 +162,9 @@ public class SettingsActivity extends Activity {
         note("Hands-free: she listens all the time while she's on screen and answers out loud. Just talk. "
                 + "Mute the mic or stop her from the notification. Drag her to move her.");
         check("Hands-free voice chat (always listening)", "hands_free", true);
-        choice("Animation smoothness", "anim_fps", new String[]{"0", "60", "30"},
-                new String[]{"Max: follows your screen (60 / 90 / 120 fps)", "60 fps", "30 fps (battery saver)"}, "0");
+        choice("Animation smoothness", "anim_fps", new String[]{"0", "120", "60", "30"},
+                new String[]{"Max: your screen's top rate (up to 120 / 144 fps)", "120 fps", "60 fps", "30 fps (battery saver)"}, "0");
+        check("Show frame rate on her (for testing smoothness)", "show_fps", false);
         check("Let me interrupt her: when I talk while she's speaking, she stops and listens", "barge_in", true);
         check("Only answer when I say \"Awaken\" (for noisy places)", "wake_word", false);
         check("Hide the mic beep (mutes media for a moment when nothing is playing)", "silence_beep", true);
@@ -188,6 +189,11 @@ public class SettingsActivity extends Activity {
         note("Awaken's own voice is a neural voice built into the app (works offline). It sounds like a real girl talking, "
                 + "with natural pauses and pace. It takes a few seconds to load the first time she launches.");
         choice("Voice", "neural_voice", ai.awaken.waken.voice.NeuralVoice.VOICE_KEYS, ai.awaken.waken.voice.NeuralVoice.VOICE_LABELS, "heart");
+        choice("Voice start-up", "voice_preload", new String[]{"instant", "normal", "low"},
+                new String[]{"Instant (recommended): loads when you open the app and pre-records her greetings, so she talks right after Launch",
+                        "Normal: loads when you tap Launch", "Low memory: loads when she first talks, freed when you stop her"}, "instant");
+        ai.awaken.waken.voice.NeuralVoice nvs = ai.awaken.waken.voice.NeuralVoice.get(this);
+        note(nvs.isReady() ? "Her voice is loaded (took " + nvs.loadMillis() + " ms)." : nvs.isLoading() ? "Her voice is loading..." : !nvs.isAvailable() ? "Her voice couldn't load on this phone, so she uses the phone voice." : "Her voice isn't loaded yet.");
         choice("Tone", "voice_tone", new String[]{"natural", "light", "anime", "cute"},
                 new String[]{"Natural", "Light anime (default)", "Anime", "Extra cute"}, "light");
         Button test = new Button(this);

@@ -37,12 +37,12 @@ jobs:
           else echo "No WAKEN_KEYSTORE_B64 secret — signing with debug key"; fi
       - name: Build
         env:
-          WAKEN_VERSION_NAME: 1.4.${{ github.run_number }}
+          WAKEN_VERSION_NAME: 1.5.${{ github.run_number }}
           WAKEN_KEYSTORE_PASS: ${{ secrets.WAKEN_KEYSTORE_PASS }}
           WAKEN_KEY_ALIAS: ${{ secrets.WAKEN_KEY_ALIAS }}
           WAKEN_KEY_PASS: ${{ secrets.WAKEN_KEY_PASS }}
         run: |
-          export WAKEN_VERSION_CODE=$((300 + ${{ github.run_number }}))
+          export WAKEN_VERSION_CODE=$((400 + ${{ github.run_number }}))
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/*.apk Waken.apk
@@ -51,6 +51,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v1.4.${{ github.run_number }}"
-          gh release create "$tag" Waken.apk --title "Waken $tag (build $((300 + ${{ github.run_number }})))" \
+          tag="v1.5.${{ github.run_number }}"
+          gh release create "$tag" Waken.apk --title "Waken $tag (build $((400 + ${{ github.run_number }})))" \
             --notes "Automatic build ${{ github.run_number }} from ${GITHUB_SHA::7}. Install Waken.apk on Android 8+." --latest

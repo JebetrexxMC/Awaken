@@ -14,6 +14,14 @@ Awaken is an anime-girl AI companion for Android, inspired by riko_project and A
 - **Settings:** her (your name, voice, size, idle chatter), brain mode, API presets, on-device model download, Online (24/7), skills, About her / Memories / History Atlas, and **About & version** with an update check.
 - **Sharing:** send text from any app to Waken and she answers it in the overlay.
 
+## Instant voice and 120 fps (v1.5)
+
+- **Voice start-up** (Settings > Her voice): *Instant* (default) loads her neural voice on a high-priority thread as soon as the app opens, runs a warm-up line, and pre-records her greetings, goodbyes and quick replies to a small on-phone cache (up to 40 MB), so she speaks right after Launch. *Normal* loads at Launch; *Low memory* loads on first use and frees it when stopped. Settings shows how long the voice took to load.
+- Long first sentences are split at the first comma so audio starts sooner.
+- **120 fps rig**: animation is driven by the display's vsync (Choreographer), and the overlay requests the screen's highest refresh mode (90/120/144 Hz). All drawing is done on the GPU with meshes and no per-frame allocations.
+- **Smoother lip-sync**: the mouth follows the audio clock (AudioTrack timestamps) with interpolated 10 ms loudness and a faster-open / softer-close spring; stressed syllables trigger small head nods.
+- Settings: *Animation smoothness* now has Max / 120 / 60 / 30 fps, plus an optional on-screen frame-rate counter.
+
 ## Smooth animation and a human voice (v1.4)
 - **Real-time rig, not frame swapping:** every screen refresh (60, 90 or 120 fps, whatever your phone supports) her sprite is warped through a deformation mesh, like Live2D. Her head turns in 3D (face features move more than the outline), tilts and nods around the neck; she breathes (chest and shoulders); her long hair lags behind her head with spring physics and swings when you drag her; and she shifts her weight from her feet. Everything runs on springs with real time steps, so motion stays smooth.
 - **Eyelids, not a blink frame:** her eyelid slides down and back up (about 75 ms closing, 150 ms opening, eased), with occasional double blinks, glances to the side, a listening head tilt, and per-mood body language (shy sway, sad droop, sleepy nodding, happy bounce).

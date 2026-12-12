@@ -58,7 +58,9 @@ public class Voice {
     private Voice(Context ctx) {
         app = ctx;
         prefs = ctx.getSharedPreferences("awaken_settings", Context.MODE_PRIVATE);
-        if (prefs.getString("voice_engine", "builtin").equals("builtin")) NeuralVoice.get(ctx).warmUp();
+        // "Instant" voice start-up: load her voice as soon as the app opens, before Launch is even tapped
+        if (prefs.getString("voice_engine", "builtin").equals("builtin")
+                && prefs.getString("voice_preload", "instant").equals("instant")) NeuralVoice.get(ctx).warmUp();
         tts = new TextToSpeech(ctx, status -> {
             ready = status == TextToSpeech.SUCCESS;
             if (ready) {
@@ -104,7 +106,8 @@ public class Voice {
         String engine = prefs.getString("voice_engine", "builtin");
         if (engine.equals("builtin")) {
             NeuralVoice nv = NeuralVoice.get(app);
-            if (nv.isReady()) {
+            // her real voice even right after launch: cached lines play instantly, others wait for the model
+            if (nv.isAvailable()) {
                 String clean = cleanForSpeech(text);
                 if (clean.isEmpty()) return false;
                 generation++;
@@ -118,7 +121,7 @@ public class Voice {
                         });
                 return true;
             }
-            nv.warmUp(); // still loading (first seconds after launch): use the phone voice meanwhile
+            // model failed to load on this phone: fall back to the phone voice
         }
         if (!server.isEmpty() && !engine.equals("android") && !engine.equals("builtin")) {
             String clean = cleanForSpeech(text);
@@ -139,6 +142,20 @@ public class Voice {
         tts.setSpeechRate(prefs.getFloat("voice_rate", 1.05f));
         tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "awaken-" + System.nanoTime());
         return true;
+    }
+
+    /** Loads her voice now (Launch) unless the low-memory option is on, and pre-records common lines. */
+    public void prepare(java.util.List<String> lines) {
+        if (!prefs.getString("voice_engine", "builtin").equals("builtin")) return;
+        NeuralVoice nv = NeuralVoice.get(app);
+        String mode = prefs.getString("voice_preload", "instant");
+        if (!mode.equals("low")) nv.warmUp();
+        if (lines != null && !mode.equals("low")) nv.setPrecache(lines, prefs.getString("neural_voice", "heart"), prefs.getFloat("neural_speed", 1.0f));
+    }
+
+    /** Low-memory option: free the voice model when she leaves the screen. */
+    public void releaseIfLowMemory() {
+        if (prefs.getString("voice_preload", "instant").equals("low")) NeuralVoice.get(app).release();
     }
 
     private float tonePitch() {
