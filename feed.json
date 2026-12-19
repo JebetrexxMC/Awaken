@@ -1,0 +1,184 @@
+{
+ "updated_at": "2026-12-19 12:48 UTC",
+ "shift": "56",
+ "status": "online",
+ "inbox_issue": 1,
+ "answered": 4,
+ "last_error": "",
+ "latest_release": {
+  "version": "1.7.9",
+  "code": 609,
+  "apk": "https://github.com/JebetrexxMC/Awaken/releases/download/v1.7.9/Waken.apk"
+ },
+ "news": [
+  {
+   "title": "Luigi Mangione sentenced to more than 35 years in prison for killing healthcare CEO",
+   "link": "https://www.bbc.co.uk/news/articles/ck1l00re22gyo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Dune apologises for costume designer's comments after China premiere cancelled",
+   "link": "https://www.bbc.co.uk/news/articles/c6y80857zv9no?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "US says thousands of Somali refugees could be deported",
+   "link": "https://www.bbc.co.uk/news/articles/c60qjqldx1kxo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Ukraine strikes Russian bridge to Crimea, Russia says",
+   "link": "https://www.bbc.co.uk/news/articles/cvglrr7804rro?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "'Spirit just fell out of my body' - Rihanna details crawling on floor as gunfire hit LA home in new testimony",
+   "link": "https://www.bbc.co.uk/news/articles/cm8686wjj5z7o?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "US soldier found guilty of wire fraud in $400,000 bet on Maduro's removal",
+   "link": "https://www.bbc.co.uk/news/articles/cwkgrrjdgek1o?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Wix refunded my com domain transfer, locked my account, and now claims ownership",
+   "link": "https://news.ycombinator.com/item?id=50962809",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Show HN: ML News – Hacker News for machine learning related content",
+   "link": "https://mlnews.fyi/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "“Reject all” didn’t stop tracking on popular websites where the click worked",
+   "link": "https://opendingo.com/research/2026-11-popular-websites",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Gitlab.com now supports post-quantum SSH keys",
+   "link": "https://about.gitlab.com/blog/gitlabcom-now-supports-post-quantum-ssh/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Ask HN: How can one help improve open models?",
+   "link": "https://news.ycombinator.com/item?id=50960937",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Expanding our safeguards on AI research",
+   "link": "https://www.anthropic.com/news/expanding-safeguards-ai-research",
+   "source": "Hacker News"
+  },
+  {
+   "title": "House prosecution: Sara Duterte’s possible criminal raps up to Ombudsman - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMirAFBVV95cUxPREk2QnBFVHdzeHhpSGt3dUI5LXJmZ1NBbEo1bTFvdWUyWjFlQndwTVN6YTNWTC15ekQzSm9EMmtuMEJmYTZqVExRcExxLU8tcnJJVUJ3UW9WcXNQY1daazRVMHBaUUhmVGtHcnplWVMwQTUwXzVJUUlxOE5JMnpXVmp6RVFOMDBMTl9LNWhEVHZUbTVvMjRhbkRCbnVxZVJoZXIxY3IyUEJ3MHRI0gGyAUFVX3lxTFBUVGxFQ29TTGVnYTl5QmpVOTFGek5iNnRJelBKb3JuVWJMSTF2UjIwRUo0dDY5MWJIRV90WWRXT0Utbi1lVktpX0U2YmZINFFJSldRNGVwMGN2Y3VlTmRKYy1VR3RId1ZIdnU0R2hwZE9RT0JseTQ4bzFvVG9fOE9qaUxpZ3hiaXZGZnBQcWd4ZGYwTlNpQTJ1OVE1V2RZMlljU2c2S1dHUG0wU29DaW5wMkE?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Fair weather expected across PH on Friday - Philippine News Agency",
+   "link": "https://news.google.com/rss/articles/CBMifEFVX3lxTE9sZmNmNUdRd0NxTjU4QUEtUlhpOXhjUElkSWVGbjF1cDVvSktlejZ3RHJMMS1mN3pFOXpUdHZTSlBHR1E5Rng4dWJ6dkRVcUNTdnp4OEpYNUFHWDR2Znc3RWZaWnhkSDZJb1JWdUFGcmdSZHNlakJvM0czemk?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Prosec: Senate impeachment court verdict vs Sara Duterte final, executory - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMirgFBVV95cUxOeEFscW5nQmNaa1JZNjIwSW84c2FtdmdyckV3UUZiNGszYmFzRHg0RFFjMTZWc29BWlR2OWR4OXpMUkJPV1YtTm9VVXRNbUNJbUoxNHk0YlRuWUpMWFZuVEVPWms1T2wzUVhETmxPdEp5ekNrTkFXZ3RrWTg1RmQ3cGtyRkdLQzI3VnZyc1NfSWhiZ3BGTzUwRy1PVWd1R1N4TE1MT1dKYmhuN2I3c0HSAbMBQVVfeXFMT090MnlOQVlvbWduUHNlOTMwU0lJYVJoREhTWkxDdUVNNHlQbDZzTEd2TGZWamkzUlpBdlJoR2lKOW5aMkV4RlVLMEJNUVlTNmdRbENRcV9xZGNPdUZ6ek52MFk1WGI2ckc0OVdsQnlfRC1VRWQ4cjFzamFjSklWTW5WZEc2NS15TEdOQ05URV93MXpGYk5vYUJxZExCU1NVRHljVjUwcVNTRHhhaFl6WUJmb3M?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "SWS: Christmas optimism dips as sadness rises - Daily Tribune",
+   "link": "https://news.google.com/rss/articles/CBMihAFBVV95cUxQdWxYZ1g0ZnpJWXE3QU14MS1wVXpLY3BzVTVLQ2E0QU14bFBFN1lMZ1FpajNoblJ4RWhHX0dUWHpmQ2U1NktUTVFTWVlBeU5KQUp5VFY0OXY4X3lKWWFiRkdHbl9DZ1hGV2dSWjdSRFlqNmRwT3lyUzhfSFNrR0MycTJhQ2c?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Lesson learned from VP Duterte trial: Benitez says public officials must go beyond legal compliance - Manila Bulletin",
+   "link": "https://news.google.com/rss/articles/CBMixgFBVV95cUxQOU96UGdmUnFoMlE4WnpKcG5jRDUyX281Yy13QlRZOXQ4SEo3dlNsTjVoY0RjbTFmWklHM3ZrZmNOOXhfZGdPTDYwOXdPeEw3MFM4eDVmYnFvakp3RUg0N0k1X193Mnl3WWcwelJKbzhEdXN2RmNWcU8zWVp4R25FRzhFYUZNdTZOeW1lWTc0d1RZN1BWZ2JYdXR1R0kyS1NYRFdqS18tTUttNUZXcTIxemVGT1pSS2JsWHpjeTgxWlFkdFRBNWc?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "One final game: UP, FEU go all out for UAAP men's basketball crown - ABS-CBN",
+   "link": "https://news.google.com/rss/articles/CBMivwFBVV95cUxQd1F0WGZ3eXNGZ0pLMVZRRVk5SUhRVXNMNnB0V21nUzZMSVdaNnNPNzJndWhhMmJsZG1zM2JqSEw1QUx0aFNqRlhrem5BR1Byb1dwRWxMMzcxUDlBODg4TkRqMlNyUmJLQkU2NWNGcmZlQWQzaTNQLUsyY1VUTTVLX1VLeENHeXVpSjA0OGU3SEdwTWRSTGJzVkZZVzVvZUJDWXZVXzRrMlJFa1FVQnhjLWxDd0JyWDBSdjFRS1FiWQ?oc=5",
+   "source": "Google News PH"
+  }
+ ],
+ "on_this_day": [
+  {
+   "year": 2025,
+   "text": "Protests following the death of right-wing political leader Sharif Osman Hadi erupt into arson attacks in Dhaka, Bangladesh, destroying the offices of the major newspapers Prothom Alo and The Daily Star."
+  },
+  {
+   "year": 2016,
+   "text": "Russian ambassador to Turkey Andrei Karlov is assassinated while at an art exhibition in Ankara. The assassin, Mevlüt Mert Altıntaş, is shot and killed by a Turkish guard."
+  },
+  {
+   "year": 2016,
+   "text": "A vehicular attack in Berlin, Germany, kills 12 and injures 56 people at a Christmas market."
+  },
+  {
+   "year": 2013,
+   "text": "Spacecraft Gaia is launched by the European Space Agency."
+  },
+  {
+   "year": 2012,
+   "text": "Park Geun-hye is elected the first female president of South Korea."
+  },
+  {
+   "year": 2005,
+   "text": "Chalk's Ocean Airways Flight 101 crashes into the Government Cut channel immediately after takeoff from Miami Seaplane Base, killing 20."
+  },
+  {
+   "year": 2005,
+   "text": "A passenger train from Sucha Beskidzka to Żywiec in Poland loses its brakes while on a steep downhill part of the route. It is stopped in a controlled collision in Świnna by a train travelling in opposite direction.  Two drivers and six passengers are injured."
+  },
+  {
+   "year": 2001,
+   "text": "Argentine economic crisis: December riots: Riots erupt in Buenos Aires, Argentina."
+  },
+  {
+   "year": 1999,
+   "text": "Space Shuttle Discovery is launched on STS-103, the third Hubble Space Telescope servicing mission."
+  },
+  {
+   "year": 1998,
+   "text": "President Bill Clinton is impeached by the United States House of Representatives, becoming the second president of the United States to be impeached."
+  },
+  {
+   "year": 1997,
+   "text": "SilkAir Flight 185 crashes into the Musi River, near Palembang in Indonesia, killing 104."
+  },
+  {
+   "year": 1995,
+   "text": "The United States Government restores federal recognition to the Nottawaseppi Huron Band of Potawatomi Native American tribe."
+  },
+  {
+   "year": 1986,
+   "text": "Mikhail Gorbachev, leader of the Soviet Union, releases Andrei Sakharov and his wife from exile in Gorky."
+  },
+  {
+   "year": 1985,
+   "text": "Aeroflot Flight 101/435 is hijacked to China by its first officer."
+  },
+  {
+   "year": 1984,
+   "text": "The Sino-British Joint Declaration, stating that China would resume the exercise of sovereignty over Hong Kong and the United Kingdom would restore Hong Kong to China with effect from July 1, 1997, is signed in Beijing by Deng Xiaoping and Margaret Thatcher."
+  }
+ ],
+ "featured": {
+  "title": "Martinique macaw",
+  "extract": "The Martinique macaw or orange-bellied macaw is a hypothetical extinct species of macaw which may have lived on the Lesser Antillean island of Martinique, in the eastern Caribbean Sea. It was scientifically described by Walter Rothschild in 1905, based on a 1630s description of blue and orange-yellow macaws by Jacques Bouton. No other evidence of its existence is known, but it may have been depicted in a 1626 painting. Some writers have suggested that the birds observed were actually blue-and-yellow macaws. The red-tailed blue-and-yellow macaw, another species named by Rothschild in 1907 based on a 1658 account, may be identical to the Martinique macaw, if either ever existed."
+ },
+ "idle_lines": [
+  "[happy] I'm online and keeping watch. Need anything?",
+  "[gaming] One more round? I promise I won't gloat... much.",
+  "[thinking] Hey, um... I read some news while you were away. Wanna hear what's new?",
+  "[sleepy] Even online I could use a nap... but I'm still here for you.",
+  "[happy] Did you drink water today? Your loyal assistant is checking."
+ ],
+ "skills": [
+  {
+   "name": "daily",
+   "code": "// Online skills: pushed to every Waken app through the 24/7 feed. Edit or add files here and\n// her online self ships them to the app automatically (no APK update needed).\nAwaken.register({\n  name: \"fortune\", description: \"daily fortune\",\n  triggers: [/\\b(my )?(fortune|horoscope|luck) (today|for today)\\b/i, /\\bdaily fortune\\b/i],\n  run: function (input, m, ctx) {\n    var d = new Date(), seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (ctx.user || \"\").length;\n    var f = [\"Great luck — a good day to start something new.\", \"Steady luck — finish what you began.\",\n             \"Small luck — be kind and it comes back.\", \"Lucky in games today. Want a rematch?\",\n             \"Rest is your lucky charm today. Nap approved.\"];\n    return \"[happy] Today's fortune\" + (ctx.user ? \" for \" + ctx.user : \"\") + \": \" + f[seed % f.length];\n  }\n});\nAwaken.register({\n  name: \"pomodoro\", description: \"study/work timer plan\",\n  triggers: [/\\bpomodoro\\b/i, /\\bstudy (plan|timer)\\b/i],\n  run: function () {\n    return \"[thinking] Pomodoro plan: 25 min focus, 5 min break, repeat 4 times, then a 20 min break. \" +\n           \"I'll keep you company. Tell me when you start.\";\n  }\n});\n"
+  }
+ ]
+}
