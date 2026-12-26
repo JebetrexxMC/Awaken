@@ -1,0 +1,184 @@
+{
+ "updated_at": "2026-12-26 15:19 UTC",
+ "shift": "112",
+ "status": "online",
+ "inbox_issue": 1,
+ "answered": 4,
+ "last_error": "",
+ "latest_release": {
+  "version": "1.7.9",
+  "code": 609,
+  "apk": "https://github.com/JebetrexxMC/Awaken/releases/download/v1.7.9/Waken.apk"
+ },
+ "news": [
+  {
+   "title": "Russia resumes strikes across Ukraine after ceasefire ends",
+   "link": "https://www.bbc.co.uk/news/articles/cqlyyvv34eydo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Finland accuses Russia of new airspace violation, days after shooting down suspected missile",
+   "link": "https://www.bbc.co.uk/news/articles/cmq55l7xl5qpo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Boko Haram kills 56 Chad soldiers near Niger border, army says",
+   "link": "https://www.bbc.co.uk/news/articles/cm700e9dg8xwo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "At least 14 elderly people killed in retirement home fire in Brazil",
+   "link": "https://www.bbc.co.uk/news/articles/cmy5530nvexxo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Japan's defence minister admits failures over soldier's death",
+   "link": "https://www.bbc.co.uk/news/articles/cwy88y54lv9jo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Love Is Blind South Africa fuels debate over paying bride prices",
+   "link": "https://www.bbc.co.uk/news/articles/c6grrygj2ndwo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "The Bitter Lesson of Biology",
+   "link": "https://aaronfeller.substack.com/p/the-bitter-lesson-of-biology",
+   "source": "Hacker News"
+  },
+  {
+   "title": "We are investigating a security incident affecting the Gem platform",
+   "link": "https://status.gem.com",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Media maker Maxell cheers 47% boom in CD and DVD sales",
+   "link": "https://www.tomshardware.com/pc-components/storage/media-maker-maxell-cheers-47-percent-boom-in-cd-and-dvd-sales-iconic-blank-media-maker-is-also-on-the-lookout-for-good-news-about-cassettes-blu-rays-and-flash-drives",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Ask HN: Why are phone networks not compromised yet?",
+   "link": "https://news.ycombinator.com/item?id=51061126",
+   "source": "Hacker News"
+  },
+  {
+   "title": "StarCraft 2 WannaCry Malware: Map Publishing Disabled",
+   "link": "https://us.forums.blizzard.com/en/sc2/t/map-publishing-disabled/33305",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Simpler, Faster, Alternative to Nix",
+   "link": "https://namios.dev/#",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Filipinos pick US, Japan as top allies in defending PH waters – Pulse survey - Rappler",
+   "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPcjhRb3BoWGVKangyX3ZTWFIxb3puMWdoZU5uYXZ3RFVUa09JamNKNlVlbEgtNlVxRHhZa0JHZmR5YjF4Q2xSMW5ocW5qWEdCNFhfVlV4RkFRdWFjZ1FhZFVJajkxcERObVE0ejRXd3pMNVc2djZFMHRXYlZYWURhZXcwM1EySHJlM043TUtNbGlBS2liWkRaWW9zRFZjM0pUMXFITDREVGZQZXFpRER4NmJIZElZUWM?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "DOH fireworks injuries hit 94, up 65% - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5peVRkTHhBdHJUcmp5Ym1ZV1owMXJtUWg0QW9iZVRHWWdRZlYtcHdnWVBLbzdxUlR5ejZEajl2LW82VFZWcW5MVHVJMGJDQnRMZ2xwOVZ4UU5rcDJ6RUt6Sl9fRlV0dnhuY0tBM1lLWHc5SkNFOG41akx3eEVqZ9IBgwFBVV95cUxPaDRjNG1sQ3pDbFFZeVI1VG1LbGVaTnBmbVZLc2JnaVQ0dXVaUFdvTTZxRFhaRmFfWXlnSmdYV0c4UnU1d21RZVBhODB3V2tTNVMzd01tVWppQWVaRU1nakM3cEtpUlcxaEdPRjRUU1JMOHZlYTlhV2pnZmZNRDA5UG9aaw?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "1 hurt as illegal firecracker shop sparks Bacolod fire - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPLVI4SnVlVFFLS21XYVBPT1VoUFkzOU9SZXhhZlJJQl9RSkluMkNpZTJNWDJVcnl4eUU4Z01LOVhWTEpRTW5iRmt1N2RxOFRUNHQwVnZjZ1c1a0lPSHd2aUtMQmNsSlYzXzVyUEc5SnhvQlE4cE0xeGF6bkZ4eG9Dbml4Z3BjaDNULXBEOENwemRoUmtEenk00gGcAUFVX3lxTE9HRFR4TEo1eWczWHIwSmN1Wk1vcFBTLXR1Vk0wOTNwTk1pZVItbkZfdG5aZmEwajJfaGh3SUZXbFo1SElLSlNkaWFpaklDVHJGbG9fT0JGbGtOQTZZQjNKSVVlSkMxMmJZbUhQdi1UY0p0Sy16WG5nbDhZOEFpbVM5RzJUS2dpcjNsSy1BWlpsSUdjYzdlSW5YODRoNA?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Russia resumes strikes across Ukraine after ceasefire ends - BBC",
+   "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1TNmJ0V3U3bmhiczlZRnJtUEwwdGJGUll1WEJranI2aVF1RVpwY0M1WnpEZ3ZfaVNPcDBoSDI5ZmJsRjlPdmFTVWt1WVZsZkFEWXRKV3I0V1dHc0E?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Former justice chief Hernando Perez passes away at 87 - Philstar.com",
+   "link": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOZjJJSlR3TTQtVFZpYlV2TlFhaEhIcHU1U2p5Y2ZVWkx6V3hTZE42dHdrMVZYd3ktLTFZTUdTeTRQa0V6a1JUckpPa0tmSU5oZmRuNVVxSUlWSHo2T3hwNnpQdHV5eXk2aWphdE54LU40M3c0bW1qbEo0Rll0VFk4MWhpR2RhbTg5c196NWtIWDNrX1lpQmhkcVdLS3VxNUkzV21uNUVFMNIBrgFBVV95cUxQaGJpVWhvdERkM1VjaUEtcHp0STE0Vm1SbHpOMnBLZFhES2tEOS1KUnFsaDZocC01bHh5R215c2NpclM5bDJpNC1jMFhVd0RHejkwT1M4aXlqX3FyYk5kMUpySXBxbWVmVkp4STYxeWNSR21ObXNGbEFxYVpiaXRhcVN5SlgxUW03UThNX3NCTi1abFJUcXFyODFQa0FZa0syZ3VPQUVQdGZmWHQwdkE?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Christmas crime incidents drop in Mimaropa - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOX1F1dFc0QzVxUWwxWkFMX3R6akcyeENHTG5Pdy1RbnJMQjBFLVdlNVlwb1pmS3QwUEVEWXpaNUVYYlVGZms4dFlMUTFDQlJVXzBlS1JjSXF2ZExmSWxkTFc5OVNBNkJFQTVJOV9RdTdLRXpLM0l5VWFRWk1DNXMxNGRmWGEyT2vSAYwBQVVfeXFMTVN1N25GVXBRTFRzNWktclFSS2ZOckswQXZoMFNVX3lqeGtTWlB6cVZNc0J1MmxZem1tWWlaMWZFWXVzYUtCajFQYTBtclhoM0hXbm1CRDBxcWVWMjBTckVWMjJOQjBXa0tZZHJlTUFTYXJVRndpUmdtbGcweTBFTmx4WU9ob2JKLWZnaWw?oc=5",
+   "source": "Google News PH"
+  }
+ ],
+ "on_this_day": [
+  {
+   "year": 2025,
+   "text": "Israel recognises Somaliland as an independent state, becoming the first country to do so."
+  },
+  {
+   "year": 2021,
+   "text": "Three people are killed when a 14-year-old opens fire on civilians at a Texaco convenience store in Garland, Texas."
+  },
+  {
+   "year": 2015,
+   "text": "A violent EF-4 tornado hits Garland, Texas, killing nine and injuring almost 500 others."
+  },
+  {
+   "year": 2013,
+   "text": "An Irkut-Avia Antonov An-12 crashes on approach to Irkutsk Northwest Airport, killing all nine people on board."
+  },
+  {
+   "year": 2012,
+   "text": "China opens the world's longest high-speed rail route, which links Beijing and Guangzhou."
+  },
+  {
+   "year": 2006,
+   "text": "Two earthquakes in Hengchun, Taiwan measuring 7.0 and 6.9 on the moment magnitude scale kill two and disrupt telecommunications across Asia."
+  },
+  {
+   "year": 2004,
+   "text": "The 9.1–9.3 Mw Indian Ocean earthquake shakes northern Sumatra with a maximum Mercalli intensity of IX (Violent). One of the largest observed tsunamis, it affected coastal and partially mainland areas of Thailand, India, Sri Lanka, the Maldives, Malaysia, Myanmar, Bangladesh, and Indonesia; death toll is estimated at 227,898."
+  },
+  {
+   "year": 2004,
+   "text": "Orange Revolution: The final run-off election in Ukraine is held under heavy international scrutiny."
+  },
+  {
+   "year": 2003,
+   "text": "The 6.6 Mw Bam earthquake shakes southeastern Iran with a maximum Mercalli intensity of IX (Violent), leaving more than 26,000 dead and 30,000 injured."
+  },
+  {
+   "year": 1999,
+   "text": "The storm Lothar sweeps across Central Europe, killing 137 and causing US$1.3 billion in damage."
+  },
+  {
+   "year": 1998,
+   "text": "Iraq announces its intention to fire upon U.S. and British warplanes that patrol the northern and southern no-fly zones."
+  },
+  {
+   "year": 1994,
+   "text": "Four Armed Islamic Group hijackers seize control of Air France Flight 8969. When the plane lands at Marseille, a French Gendarmerie assault team boards the aircraft and kills the hijackers."
+  },
+  {
+   "year": 1993,
+   "text": "Kuban Airlines Flight 5719 crashes during a go-around at Gyumri Shirak International Airport, killing 35 of the 36 people on board."
+  },
+  {
+   "year": 1991,
+   "text": "The Supreme Soviet of the Soviet Union meets and formally dissolves the Soviet Union, ending the Cold War."
+  },
+  {
+   "year": 1989,
+   "text": "United Express Flight 2415 crashes on approach to the Tri-Cities Airport in Pasco, Washington, killing all six people on board."
+  }
+ ],
+ "featured": {
+  "title": "Downtown Line",
+  "extract": "The Downtown Line (DTL) is a rail line on the Singapore Mass Rapid Transit (MRT) system. Operated by SBS Transit, the line runs from Bukit Panjang station in the north-west of the country towards Sungei Bedok station in the east, while also making a loop around the city centre. Coloured blue on the rail map, the DTL is the fifth MRT line on the network."
+ },
+ "idle_lines": [
+  "[happy] I'm online and keeping watch. Need anything?",
+  "[gaming] One more round? I promise I won't gloat... much.",
+  "[thinking] Hey, um... I read some news while you were away. Wanna hear what's new?",
+  "[sleepy] Even online I could use a nap... but I'm still here for you.",
+  "[happy] Did you drink water today? Your loyal assistant is checking."
+ ],
+ "skills": [
+  {
+   "name": "daily",
+   "code": "// Online skills: pushed to every Waken app through the 24/7 feed. Edit or add files here and\n// her online self ships them to the app automatically (no APK update needed).\nAwaken.register({\n  name: \"fortune\", description: \"daily fortune\",\n  triggers: [/\\b(my )?(fortune|horoscope|luck) (today|for today)\\b/i, /\\bdaily fortune\\b/i],\n  run: function (input, m, ctx) {\n    var d = new Date(), seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (ctx.user || \"\").length;\n    var f = [\"Great luck — a good day to start something new.\", \"Steady luck — finish what you began.\",\n             \"Small luck — be kind and it comes back.\", \"Lucky in games today. Want a rematch?\",\n             \"Rest is your lucky charm today. Nap approved.\"];\n    return \"[happy] Today's fortune\" + (ctx.user ? \" for \" + ctx.user : \"\") + \": \" + f[seed % f.length];\n  }\n});\nAwaken.register({\n  name: \"pomodoro\", description: \"study/work timer plan\",\n  triggers: [/\\bpomodoro\\b/i, /\\bstudy (plan|timer)\\b/i],\n  run: function () {\n    return \"[thinking] Pomodoro plan: 25 min focus, 5 min break, repeat 4 times, then a 20 min break. \" +\n           \"I'll keep you company. Tell me when you start.\";\n  }\n});\n"
+  }
+ ]
+}
