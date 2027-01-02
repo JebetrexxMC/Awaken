@@ -1,0 +1,184 @@
+{
+ "updated_at": "2027-01-02 13:55 UTC",
+ "shift": "163",
+ "status": "online",
+ "inbox_issue": 1,
+ "answered": 4,
+ "last_error": "",
+ "latest_release": {
+  "version": "1.7.9",
+  "code": 609,
+  "apk": "https://github.com/JebetrexxMC/Awaken/releases/download/v1.7.9/Waken.apk"
+ },
+ "news": [
+  {
+   "title": "Jeremy Bowen: Successful wars have clear strategic objectives - this one hasn't",
+   "link": "https://www.bbc.co.uk/news/articles/c5399x2vlkvwo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "What we know about US and Israel's latest strikes on Iran",
+   "link": "https://www.bbc.co.uk/news/articles/ck9ddqxx042do?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Watch: Moment strikes hit Iran, sending clouds of smoke into sky",
+   "link": "https://www.bbc.co.uk/news/videos/cw622nvrj0r2o?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Cuba says drones targeted in US strikes were for defensive use",
+   "link": "https://www.bbc.co.uk/news/articles/c94ggked2rzjo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Israeli attacks kill 20 Palestinians in Gaza, medics and witnesses say",
+   "link": "https://www.bbc.co.uk/news/articles/cmzxx0gyj8k0o?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "Myanmar rings in new year with Rain, the biggest K-pop act to perform since the coup",
+   "link": "https://www.bbc.co.uk/news/articles/ck9ddqyqg8gwo?at_medium=RSS&at_campaign=rss",
+   "source": "BBC"
+  },
+  {
+   "title": "CoMaps release 2026.12.27 – Indoor maps",
+   "link": "https://www.comaps.app/news/2026-12-27/Release-2026.12.27-release-notes/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Yes, you can easily buy followers",
+   "link": "https://smmsky.com/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Semaglutide linked to 5 kg weight loss but no increase in daily steps",
+   "link": "https://doi.org/10.1001/jamanetworkopen.2026.50838",
+   "source": "Hacker News"
+  },
+  {
+   "title": "3D cutaway of the USS Enterprise (NCC-1701-D)",
+   "link": "https://42-decks.vercel.app/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Ajax is a fine-tuned Qwen 3.5 9B from pewdiepie",
+   "link": "https://data.pewdiepie.com/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "Teaching Novice Computing and Programming in the Agentic AI Era",
+   "link": "https://cacm.acm.org/opinion/teaching-novice-computing-and-programming-in-the-agentic-ai-era/",
+   "source": "Hacker News"
+  },
+  {
+   "title": "What we know about US and Israel's latest strikes on Iran - BBC",
+   "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9MZWp6R19CR2NQbG5JbmdIdG01YjZHT196cDRFRjFEMVdKSHV3YzRNZW1SZng5MFFDSEpXU25vMVQwbk5ya1otVFExSmxrQkhiX2hGaElTbkZQNHM?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Salceda on US-Israel strikes: Contingencies in place, no disruption yet on fuel supplies - Philippine News Agency",
+   "link": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxNOUdXaHRTZ3Jvb1NDWmdzR1F6TXAyRnE0WUxJYlZXS252OHdJY1RhbjhieWdlcTVKWVpKSG16Q2tILWxBR00yOHVnRHluVGhLSldZSVlqXzl6VDFpbFdKakRtTUpraEVhQ09mT0Nwa080SUxhbDUyZTFyTW5tLXBUM3R1aWliS1pjaWs5S3cxU0gxYmFtMGJEbFdMM3BOS2VxVGRMUUgtbG9YakQ3ZE1zclRLSG1ZdERs?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "29 firecracker injuries, 638 road mishaps logged in E. Visayas - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMingFBVV95cUxNWC1zSVZ2LTg5WHNydllsM085STBvT3lYck5zVlNheGlGM0JmN1FPM08tdF9iQ0ZWYTI2aUhVQktrd2J6XzhLM2FhcmliWTdWa2RWbjNxMnJhVUpOVjgwdHUydmVXMnJtTE9PSlhmck1VajRqYmRmaFQ1RjJtYi10T2U5NG9HenJzZGI5YnJYR0tBX3pTOHlfdG5VWXZqd9IBowFBVV95cUxQbE1KU3ltOTF2S3RxbV9SbS1kOUJWSUpIZjU3c3BXMWphclVCRWI0QzRZcktfNXo4SVQtMGNURnBjV1Z4WlFOLTUzUXA4MEFZREJ2WHhYeDlldndPcEVaLTdESVhYN3BrUms1RGxYVjlMRzJzM19uMGVBU1BsTUR1VWQwTGJWeTUtQTlUNHprUjFxQmt0eVZCXzZ2c2FEZ0EyX2lr?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Air travel chaos spreads in Middle East after renewed US-Iran hostilities - Reuters",
+   "link": "https://news.google.com/rss/articles/CBMirwFBVV95cUxNR1VEVXhYQ0pFa1E2aDVfa3FCVHVobUZzZl9LMjRYLXYzcXFvcHJtV2RpakZDYW9CR1ZtWUl5X0xaelAwY084UndGMktQQjZ0U3hONm84amI3bGI2Q1ZmXy1tQUxTSExYSDktUmJEdFRHWE1ZczRSaFhMdXBwMjI4OFVUSUZkN01BWlJaaDlhRUpBb2tJRUtNQlZLNlBHNjZRNzliYkdEV0FtdExTMHk0?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Cloudy Sunday with rain showers expected – Pagasa - Inquirer.net",
+   "link": "https://news.google.com/rss/articles/CBMijgFBVV95cUxQOUZ1R25wZ0hGbC1SUDZCSENQNzVua2ZRSFBOb0hKWk8xRHdWT2hyNDBXc1gtZHlFT21uN2VTRF8tR3JjQTNtWElGc1ZLOFp5cHNWMUVCdE81Q3hVbGVCcnVINmtwUzVha3hleDAxT2IwazJxbkNOaEg2ZUs0Tkh5Q3d3VnROZ1g3a2VxOEN30gGTAUFVX3lxTFBudS14QXE5S1JXVGpuT29zOEJFVDBMY0RpXzZWNXZqQ3AxRkNRVGFoQ0xMVFhzdGltVXdKN2FVMkIxUm1JNV9xd0pEYWdXdlduR3YydmZSUEhKdld3bnQ2UjFoNUJtZVZmZFFuTG9yQTFjdVFTMGFucjVUdVpNcUFBRG5DTnRVTXozT1JzZ1dxYXk1OA?oc=5",
+   "source": "Google News PH"
+  },
+  {
+   "title": "Over 73,000 fake overseas job ads removed in 2026 — DMW - Philstar.com",
+   "link": "https://news.google.com/rss/articles/CBMipgFBVV95cUxNVlZ4dVM2ZnE4MlpDZUxxTXF3LVhJZ1Q0SjhtdmE1Sl90TlRobjB2M2Q3V0d6UnBVZTBaTDJJMFNTRWJTbG1Dei0tU0d6UV9Odm9qcVZnT0tjX1YzWUg2ZmNBQUlDZDg3d0dEY0hLc200cXNaeExWT1VILWUxMEhlRkhJRTc2UGZDUzRaVk1ZNHR6NDZWLWJ5djhSNTk3eXVvVDNST1VB0gGsAUFVX3lxTE9HVUI4VDlGWS16emRVY2JoTnlSV3Z6M2lFTV9SSGsxU1c3Zm1jME5xWEJPTUVwTi1rN1ptYTVSU0QwemtnV1FGZXFaaWtLTDZvaTV2bGw1RjZnajFDTEZfd2x1ZEQ4eVdDTXJsMFRFRVNEaXpwQXotUnBmeC1sQTFyV1hObkxac3JFUzllVXJlZG9Sa2l0RFVNM05wN1VDaU1WcWh2cC1FajJES2M?oc=5",
+   "source": "Google News PH"
+  }
+ ],
+ "on_this_day": [
+  {
+   "year": 2024,
+   "text": "Two aircraft collide on a runway at Haneda Airport in Tokyo, killing 5 and injuring 18."
+  },
+  {
+   "year": 2022,
+   "text": "Massive nationwide protests and unrest break out in Kazakhstan over the sudden increase of liquefied petroleum gas prices, leading to 238 people dead and thousands injured by January 11."
+  },
+  {
+   "year": 2004,
+   "text": "Stardust successfully flies past Comet Wild 2, collecting samples that are returned to Earth."
+  },
+  {
+   "year": 1993,
+   "text": "Sri Lankan Civil War: The Sri Lanka Navy kill 35–100 civilians on the Jaffna Lagoon."
+  },
+  {
+   "year": 1991,
+   "text": "Sharon Pratt Dixon becomes the first African American woman mayor of a major city and first woman Mayor of the District of Columbia."
+  },
+  {
+   "year": 1988,
+   "text": "Condor Flugdienst Flight 3782 crashes near Seferihisar, Turkey, killing 16 people."
+  },
+  {
+   "year": 1981,
+   "text": "One of the largest investigations by a British police force ends when serial killer Peter Sutcliffe, the \"Yorkshire Ripper\", is arrested in Sheffield, South Yorkshire."
+  },
+  {
+   "year": 1978,
+   "text": "On the orders of the President of Pakistan, Muhammad Zia-ul-Haq, paramilitary forces opened fire on peaceful protesting workers in Multan, Pakistan; it is known as 1978 massacre at Multan Colony Textile Mills."
+  },
+  {
+   "year": 1976,
+   "text": "The Gale of January 1976 begins, resulting in coastal flooding around the southern North Sea coasts, affecting countries from Ireland to Yugoslavia and causing at least 82 deaths and US$1.3 billion in damage."
+  },
+  {
+   "year": 1975,
+   "text": "At the opening of a new railway line, a bomb blast at Samastipur, Bihar, India, fatally wounds Lalit Narayan Mishra, Minister of Railways."
+  },
+  {
+   "year": 1971,
+   "text": "The second Ibrox disaster kills 66 fans at a Rangers-Celtic association football match."
+  },
+  {
+   "year": 1967,
+   "text": "Ronald Reagan, past movie actor and future President of the United States, is sworn in as Governor of California."
+  },
+  {
+   "year": 1963,
+   "text": "Vietnam War: The Viet Cong wins its first major victory, at the Battle of Ap Bac."
+  },
+  {
+   "year": 1959,
+   "text": "Luna 1, the first spacecraft to reach the vicinity of the Moon and to orbit the Sun, is launched by the Soviet Union."
+  },
+  {
+   "year": 1955,
+   "text": "Following the assassination of the Panamanian president José Antonio Remón Cantera, his deputy, José Ramón Guizado, takes power, but is quickly deposed after his involvement in Cantera's death is discovered."
+  }
+ ],
+ "featured": {
+  "title": "History of education in Wales (1870–1939)",
+  "extract": "Education was expanded greatly in Wales, a country in the United Kingdom, between the passage of the Elementary Education Act 1870 and the outbreak of the Second World War. This included the development of compulsory and publicly funded education, the creation of a national administrative framework for schools, and increasing opportunities for secondary and higher education. The period was marked by debates about religion, language, national identity and the relationship between Welsh institutions and the wider British state."
+ },
+ "idle_lines": [
+  "[happy] I'm online and keeping watch. Need anything?",
+  "[gaming] One more round? I promise I won't gloat... much.",
+  "[thinking] Hey, um... I read some news while you were away. Wanna hear what's new?",
+  "[sleepy] Even online I could use a nap... but I'm still here for you.",
+  "[happy] Did you drink water today? Your loyal assistant is checking."
+ ],
+ "skills": [
+  {
+   "name": "daily",
+   "code": "// Online skills: pushed to every Waken app through the 24/7 feed. Edit or add files here and\n// her online self ships them to the app automatically (no APK update needed).\nAwaken.register({\n  name: \"fortune\", description: \"daily fortune\",\n  triggers: [/\\b(my )?(fortune|horoscope|luck) (today|for today)\\b/i, /\\bdaily fortune\\b/i],\n  run: function (input, m, ctx) {\n    var d = new Date(), seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (ctx.user || \"\").length;\n    var f = [\"Great luck — a good day to start something new.\", \"Steady luck — finish what you began.\",\n             \"Small luck — be kind and it comes back.\", \"Lucky in games today. Want a rematch?\",\n             \"Rest is your lucky charm today. Nap approved.\"];\n    return \"[happy] Today's fortune\" + (ctx.user ? \" for \" + ctx.user : \"\") + \": \" + f[seed % f.length];\n  }\n});\nAwaken.register({\n  name: \"pomodoro\", description: \"study/work timer plan\",\n  triggers: [/\\bpomodoro\\b/i, /\\bstudy (plan|timer)\\b/i],\n  run: function () {\n    return \"[thinking] Pomodoro plan: 25 min focus, 5 min break, repeat 4 times, then a 20 min break. \" +\n           \"I'll keep you company. Tell me when you start.\";\n  }\n});\n"
+  }
+ ]
+}
